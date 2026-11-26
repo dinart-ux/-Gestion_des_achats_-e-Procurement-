@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import {
     CheckCircle2,
     AlertCircle,
+    Info,
     X,
 } from 'lucide-react';
 
@@ -13,6 +14,7 @@ export default function Toast({
     onClose,
 }) {
     const isSuccess = type === 'success';
+    const isInfo = type === 'info';
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -25,11 +27,13 @@ export default function Toast({
     return (
         <div
             className={`toast toast-${type}`}
-            role={isSuccess ? 'status' : 'alert'}
+            role={isSuccess || isInfo ? 'status' : 'alert'}
         >
             <div className="toast-icon">
                 {isSuccess ? (
                     <CheckCircle2 size={23} />
+                ) : isInfo ? (
+                    <Info size={23} />
                 ) : (
                     <AlertCircle size={23} />
                 )}
@@ -37,7 +41,7 @@ export default function Toast({
 
             <div className="toast-content">
                 <strong>
-                    {isSuccess ? 'Succès' : 'Erreur'}
+                    {isSuccess ? 'Succès' : isInfo ? 'Information' : 'Erreur'}
                 </strong>
 
                 <p>{message}</p>

@@ -14,6 +14,7 @@ import Menu from './Views/Menu';
 import NotificationsSocket from './service/notificationsSocket';
 import { getStoredUser } from './service/roleUtils';
 import { ToastProvider } from './components/notifications/ToastContext';
+import { DialogProvider } from './components/dialogs/DialogContext.jsx';
 
 function AppRoutes() {
     const location = useLocation();
@@ -64,9 +65,11 @@ function AppRoutes() {
 export default function App() {
     return (
         <ToastProvider>
-            <BrowserRouter>
-                <AppRoutes />
-            </BrowserRouter>
+            <DialogProvider>
+                <BrowserRouter>
+                    <AppRoutes />
+                </BrowserRouter>
+            </DialogProvider>
         </ToastProvider>
     );
 }

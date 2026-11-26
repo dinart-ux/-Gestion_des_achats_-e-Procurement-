@@ -167,6 +167,7 @@ public ResponseEntity<Map<String, Object>> creerCommandeDepuisOffre(
     );
 }*/
 @PostMapping("/demandes/{id}/offres/{offreId}/commande")
+@PreAuthorize("hasRole('SERVICE_ACHATS')")
 public ResponseEntity<?> creerCommandeDepuisOffre(
         @PathVariable("id") long demandeId,
         @PathVariable("offreId") long offreId,
@@ -539,6 +540,7 @@ public ResponseEntity<?> creerCentreCout(
     }
 
 @GetMapping("/commandes")
+@PreAuthorize("hasAnyRole('SERVICE_ACHATS', 'ADMIN')")
 public ResponseEntity<List<Map<String, Object>>> commandes(
         Principal principal) {
 
@@ -776,6 +778,25 @@ public ResponseEntity<?> reactiverCategorie(
     } catch (IllegalArgumentException e) {
         return ResponseEntity.badRequest()
             .body(Map.of("message", e.getMessage()));
+    }
+}
+
+@DeleteMapping("/categories/{id}")
+@PreAuthorize("hasRole('ADMIN')")
+public ResponseEntity<?> supprimerCategorie(
+        @PathVariable Integer id,
+        Principal principal) {
+    verifierAdmin(principal);
+
+    try {
+        achatWorkflowService.supprimerCategorie(id);
+        return ResponseEntity.noContent().build();
+    } catch (IllegalStateException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", e.getMessage()));
+    } catch (IllegalArgumentException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", e.getMessage()));
     }
 }
 

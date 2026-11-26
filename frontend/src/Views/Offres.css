@@ -695,3 +695,20 @@
     top: -16px;
   }
 }
+
+/* CustomSelect aligné sur les inputs des offres */
+.offers-filter-select,
+.offers-form {
+  --cs-height: 41px;
+  --cs-padding: 9px 11px;
+  --cs-font-size: 13px;
+  --cs-radius: 9px;
+  --cs-border: #dfe4ee;
+}
+.offers-filter-select .custom-select {
+  width: auto;
+  min-width: 210px;
+}
+@media (max-width: 760px) {
+  .offers-filter-select .custom-select { flex: 1; }
+}

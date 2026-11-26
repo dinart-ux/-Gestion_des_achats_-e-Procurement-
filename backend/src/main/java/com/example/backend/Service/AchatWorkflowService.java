@@ -54,13 +54,14 @@ public class AchatWorkflowService {
                         u.nom AS demandeur_nom, u.prenom AS demandeur_prenom
                 FROM public.demande_achat d
                 JOIN public.utilisateurs u ON u.id = d.demandeur_id
+                JOIN public.centre_cout cc ON cc.id = d.centre_cout_id
                 """;
         if (role.equals("ADMIN") || role.equals("SERVICE_ACHATS")) {
             return jdbc.queryForList(sql + " WHERE d.statut <> 'BROUILLON' ORDER BY d.date_creation DESC");
         }
         if (role.equals("MANAGER")) {
             return jdbc.queryForList(sql + " WHERE d.demandeur_id = ?"
-                    + " OR (d.statut <> 'BROUILLON' AND u.manager_id = ?)"
+                    + " OR (d.statut <> 'BROUILLON' AND cc.service_id = (SELECT service_id FROM public.utilisateurs WHERE id=?))"
                     + " ORDER BY d.date_creation DESC", uid, uid);
         }
         return jdbc.queryForList(sql + " WHERE d.demandeur_id = ?"
@@ -485,6 +486,16 @@ public Map<String, Object> detailDemande(long id) {
             throw new IllegalArgumentException("Le circuit actif ne comporte aucun niveau MANAGER. La demande ne peut pas être soumise.");
         }
         BigDecimal amount = jdbc.queryForObject("SELECT montant_estime FROM public.demande_achat WHERE id=?", BigDecimal.class, id);
+        Boolean achatsConfigured = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM public.niveau_validation n
+                    JOIN public.role r ON r.id=n.role_id
+                    WHERE n.circuit_id=? AND r.code='SERVICE_ACHATS'
+                )
+                """, Boolean.class, circuit);
+        if (!Boolean.TRUE.equals(achatsConfigured)) {
+            throw new IllegalArgumentException("Le circuit actif ne comporte aucun niveau SERVICE_ACHATS.");
+        }
         List<Integer> levels = jdbc.queryForList("""
                 SELECT n.id
                 FROM public.niveau_validation n
@@ -684,7 +695,8 @@ public Map<String, Object> detailDemande(long id) {
         Map<String, Object> demandeVerrouillee = jdbc.queryForMap("""
                 SELECT d.statut AS statut,
                     d.reference AS reference,
-                    u.matricule AS matricule
+                    u.matricule AS matricule,
+                    d.demandeur_id AS demandeur_id
                 FROM public.demande_achat d
                 JOIN public.utilisateurs u ON u.id = d.demandeur_id
                 WHERE d.id = ?
@@ -692,6 +704,10 @@ public Map<String, Object> detailDemande(long id) {
                 """, demandeId);
         if (!"SOUMISE".equals(demandeVerrouillee.get("statut"))) {
             throw new IllegalArgumentException("Seule une demande soumise peut être traitée.");
+        }
+        if (((Number) demandeVerrouillee.get("demandeur_id")).intValue() == uid) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Le demandeur ne peut pas statuer sur sa propre demande.");
         }
         if (role.equals("MANAGER") && !Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM public.demande_achat d JOIN public.utilisateurs u ON u.id=d.demandeur_id
@@ -967,6 +983,29 @@ public void reactiverCategorie(Integer id) {
     }
 }
 
+@Transactional
+public void supprimerCategorie(Integer id) {
+    Boolean utiliseeDansDemande = jdbc.queryForObject(
+        "SELECT EXISTS (SELECT 1 FROM public.ligne_demande WHERE categorie_id = ?)",
+        Boolean.class, id);
+    Boolean utiliseeParFournisseur = jdbc.queryForObject(
+        "SELECT EXISTS (SELECT 1 FROM public.fournisseur_categorie WHERE categorie_id = ?)",
+        Boolean.class, id);
+
+    if (Boolean.TRUE.equals(utiliseeDansDemande)
+            || Boolean.TRUE.equals(utiliseeParFournisseur)) {
+        throw new IllegalStateException(
+            "Cette catégorie est utilisée par des demandes ou des fournisseurs et ne peut pas être supprimée."
+        );
+    }
+
+    int supprimees = jdbc.update(
+        "DELETE FROM public.categorie WHERE id = ?", id);
+    if (supprimees == 0) {
+        throw new IllegalArgumentException("Catégorie introuvable.");
+    }
+}
+
 
     public List<Map<String, Object>> offres(long demandeId) {
         return jdbc.queryForList("""
@@ -1147,8 +1186,12 @@ public Map<String, Object> retenirOffreEtCreerCommande(
                 JOIN public.fournisseur f ON f.id=b.fournisseur_id
                 """;
         if (role.equals("ADMIN") || role.equals("SERVICE_ACHATS")) return jdbc.queryForList(sql + " ORDER BY b.date_emission DESC");
+        int uid = userId(email);
+        if (role.equals("MANAGER")) return jdbc.queryForList(sql + " JOIN public.demande_achat d ON d.id=b.demande_id"
+                + " JOIN public.centre_cout cc ON cc.id=d.centre_cout_id"
+                + " WHERE cc.service_id=(SELECT service_id FROM public.utilisateurs WHERE id=?) AND d.statut<>'BROUILLON' ORDER BY b.date_emission DESC", uid);
         return jdbc.queryForList(sql + " JOIN public.demande_achat d ON d.id=b.demande_id"
-                + " WHERE d.demandeur_id=? ORDER BY b.date_emission DESC", userId(email));
+                + " WHERE d.demandeur_id=? ORDER BY b.date_emission DESC", uid);
     }
 
     

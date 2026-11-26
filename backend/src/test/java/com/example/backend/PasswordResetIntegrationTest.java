@@ -144,7 +144,7 @@ class PasswordResetIntegrationTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();
         MvcResult absent = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/v2/auth/password/forgot").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\"matricule\":\"MISSING-" + java.util.UUID.randomUUID() + "\",\"email\":\"" + user.getEmail() + "\"}"))
+                        .content("{\"matricule\":\"M" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10) + "\",\"email\":\"" + user.getEmail() + "\"}"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();
         assertEquals(existing.getResponse().getContentAsString(), absent.getResponse().getContentAsString());
         verify(resetEmail).sendResetLink(eq(user.getEmail()), anyString());
@@ -162,7 +162,7 @@ class PasswordResetIntegrationTest {
                 .andExpect(status().isOk()).andReturn();
         MvcResult absent = mvc.perform(post("/api/v2/auth/password/forgot")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\"matricule\":\"MISSING-" + java.util.UUID.randomUUID() + "\",\"email\":\"" + user.getEmail() + "\"}"))
+                        .content("{\"matricule\":\"M" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10) + "\",\"email\":\"" + user.getEmail() + "\"}"))
                 .andExpect(status().isOk()).andReturn();
         assertEquals(absent.getResponse().getContentAsString(), inactive.getResponse().getContentAsString());
         verifyNoInteractions(resetEmail);

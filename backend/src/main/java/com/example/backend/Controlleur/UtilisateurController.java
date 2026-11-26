@@ -4,6 +4,7 @@ import com.example.backend.DTO.ChangeRoleRequest;
 import com.example.backend.DTO.UtilisateurRequest;
 import com.example.backend.DTO.UtilisateurResponse;
 import com.example.backend.DTO.UtilisateurUpdateRequest;
+import com.example.backend.DTO.SuppressionDefinitiveEligibilityResponse;
 import com.example.backend.Service.UtilisateurService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -56,8 +57,8 @@ public class UtilisateurController {
 
     @PutMapping("/{id}")
     public UtilisateurResponse update(@PathVariable String id,
-            @Valid @RequestBody UtilisateurUpdateRequest request) {
-        return utilisateurService.update(id, request);
+            @Valid @RequestBody UtilisateurUpdateRequest request, Authentication authentication) {
+        return utilisateurService.update(id, request, authentication.getName());
     }
 
     @DeleteMapping("/{id}")
@@ -65,9 +66,26 @@ public class UtilisateurController {
         return utilisateurService.deactivate(id, authentication.getName());
     }
 
+    @PatchMapping("/{id}/reactiver")
+    public UtilisateurResponse reactivate(@PathVariable String id) {
+        return utilisateurService.reactivate(id);
+    }
+
+    @GetMapping("/{id}/suppression-definitive")
+    public SuppressionDefinitiveEligibilityResponse verifierSuppressionDefinitive(
+            @PathVariable String id, Authentication authentication) {
+        return utilisateurService.verifierSuppressionDefinitive(id, authentication.getName());
+    }
+
+    @DeleteMapping("/{id}/suppression-definitive")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerDefinitivement(@PathVariable String id, Authentication authentication) {
+        utilisateurService.supprimerDefinitivement(id, authentication.getName());
+    }
+
     @PatchMapping("/{id}/role")
     public UtilisateurResponse changerRole(@PathVariable String id,
-            @Valid @RequestBody ChangeRoleRequest request) {
-        return utilisateurService.changerRole(id, request.roleCode());
+            @Valid @RequestBody ChangeRoleRequest request, Authentication authentication) {
+        return utilisateurService.changerRole(id, request.roleCode(), authentication.getName(), request.motif());
     }
 }

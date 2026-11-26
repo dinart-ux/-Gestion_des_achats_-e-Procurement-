@@ -402,160 +402,124 @@
     }
 }
 
-/* Harmonisation typographique avec le dashboard */
-
+/* Phase 4: les résultats guident la lecture, les filtres restent immédiatement accessibles. */
 .rapports-page {
-    gap: 16px;
+    gap: 20px;
+    color: #18213b;
 }
 
-/* En-tête violet */
-.rapports-page .rapports-hero {
-    padding: 20px 24px;
+.rapports-page .dashboard-section-heading {
+    padding: 2px 0 14px;
+    border-bottom: 1px solid rgba(16, 26, 76, .10);
+}
+
+.rapports-page .dashboard-eyebrow {
+    color: #5b50b8;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.rapports-page .dashboard-section-heading h2 {
+    margin: 7px 0 4px;
+    font-size: clamp(23px, 2vw, 28px);
+    font-weight: 600;
+    letter-spacing: -.02em;
+}
+
+.rapports-page .dashboard-section-heading p { font-size: 13px; line-height: 1.5; }
+
+.rapports-page .dashboard-filter-panel {
+    display: grid;
+    grid-template-columns: minmax(170px, 220px) minmax(170px, 220px) auto auto;
+    align-items: end;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(8, 13, 43, .045);
+}
+.rapports-page .dashboard-filter-panel button { justify-self: start; min-width: 132px; }
+
+.rapports-page .dashboard-date-field { gap: 6px; min-width: 0; }
+.rapports-page .dashboard-date-field label { color: #556078; font-size: 12px; font-weight: 500; }
+.rapports-page .dashboard-date-field input { min-height: 42px; border-radius: 8px; font-size: 13px; }
+.rapports-page .dashboard-primary-button,
+.rapports-page .dashboard-secondary-button { min-height: 42px; border-radius: 8px; font-size: 13px; font-weight: 550; box-shadow: none; }
+.rapports-page .dashboard-primary-button:hover:not(:disabled) { transform: none; }
+.rapports-page .dashboard-secondary-button:hover:not(:disabled) { color: #5146ad; background: #f7f5ff; border-color: #d8d2f4; }
+
+.rapports-page .dashboard-report-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.rapports-page .dashboard-kpi-card {
+    gap: 8px;
+    min-height: 124px;
+    padding: 18px;
+    border-radius: 13px;
+    box-shadow: 0 1px 3px rgba(8, 13, 43, .045);
+}
+
+.rapports-page .dashboard-kpi-card > span { font-size: 12px; font-weight: 400; }
+.rapports-page .dashboard-kpi-card > strong {
+    color: #101a4c;
+    font-size: clamp(23px, 2vw, 30px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+}
+.rapports-page .dashboard-kpi-card > small { font-size: 12px; }
+
+.rapports-page .dashboard-analytics-grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(250px, .8fr);
     gap: 14px;
 }
 
-.rapports-page .rapports-hero h1 {
-    margin: 5px 0 8px;
-    font-size: clamp(22px, 2vw, 30px);
-    line-height: 1.25;
-    font-weight: 750;
+.rapports-page .dashboard-expenses-comparison,
+.rapports-page .rapports-expenses-grid { gap: 14px; }
+
+.rapports-page .dashboard-panel {
+    padding: 20px;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(8, 13, 43, .045);
 }
 
-.rapports-page .rapports-hero p {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
+.rapports-page .dashboard-panel-heading { margin-bottom: 16px; }
+.rapports-page .dashboard-panel-heading h3 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.rapports-page .dashboard-panel-heading p { color: #626d82; font-size: 12px; }
+.rapports-page .expense-bars { gap: 17px; }
+.rapports-page .expense-bar-heading { align-items: baseline; gap: 12px; }
+.rapports-page .expense-bar-heading span { color: #45516a; font-size: 12px; }
+.rapports-page .expense-bar-heading strong { color: #18213b; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 550; }
+.rapports-page .expense-bar-track { height: 8px; border-radius: 4px; background: #edf0f5; }
+.rapports-page .expense-bar-fill { background: #665bc4; border-radius: 4px; }
+.rapports-page .dashboard-status-row { min-height: 44px; padding: 10px 0; border-bottom: 1px solid rgba(16, 26, 76, .08); }
+.rapports-page .dashboard-status-row:last-child { border-bottom: 0; }
+.rapports-page .dashboard-status-name { color: #45516a; font-size: 12px; }
+.rapports-page .dashboard-status-row strong { color: #101a4c; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+@media (max-width: 1100px) {
+    .rapports-page .dashboard-report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rapports-page .dashboard-analytics-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.rapports-page .rapports-hero .dashboard-eyebrow {
-    font-size: 10px;
-}
-
-.rapports-page .rapports-hero .dashboard-hero-badge {
-    padding: 8px 12px;
-    font-size: 11px;
-}
-
-/* Titre Vue d'ensemble */
-.rapports-page .dashboard-section-heading h2 {
-    margin: 4px 0;
-    font-size: 19px;
-    line-height: 1.35;
-    font-weight: 750;
-}
-
-.rapports-page .dashboard-section-heading p {
-    margin: 0;
-    font-size: 11px;
-    line-height: 1.5;
-}
-
-/* Filtres de dates et boutons */
-.rapports-page .dashboard-filter-panel {
-    gap: 10px;
-    padding: 14px 16px;
-}
-
-.rapports-page .dashboard-date-field label {
-    font-size: 10px;
-    font-weight: 700;
-}
-
-.rapports-page .dashboard-date-field input {
-    min-height: 38px;
-    font-size: 11px;
-}
-
-.rapports-page .dashboard-filter-panel button {
-    min-height: 38px;
-    font-size: 11px;
-}
-
-/* Cartes KPI */
-.rapports-page .dashboard-kpi-card {
-    padding: 13px 15px;
-    gap: 5px;
-}
-
-.rapports-page .dashboard-kpi-card > span {
-    font-size: 10px;
-    line-height: 1.4;
-}
-
-.rapports-page .dashboard-kpi-card > strong {
-    font-size: clamp(17px, 1.4vw, 22px);
-    line-height: 1.25;
-}
-
-.rapports-page .dashboard-kpi-card > small {
-    font-size: 10px;
-    line-height: 1.4;
-}
-
-/* Titres et descriptions des graphiques */
-.rapports-page .dashboard-panel-heading h3 {
-    margin: 0 0 5px;
-    font-size: 13px;
-    line-height: 1.4;
-    font-weight: 750;
-}
-
-.rapports-page .dashboard-panel-heading p {
-    margin: 0;
-    font-size: 10px;
-    line-height: 1.5;
-}
-
-/* Libellés et montants des barres */
-.rapports-page .expense-bar-heading {
-    gap: 8px;
-}
-
-.rapports-page .expense-bar-heading span {
-    font-size: 10px;
-    line-height: 1.45;
-}
-
-.rapports-page .expense-bar-heading strong {
-    font-size: 10px;
-    line-height: 1.45;
-}
-
-/* Liste des demandes par statut */
-.rapports-page .dashboard-status-name {
-    font-size: 10px;
-}
-
-.rapports-page .dashboard-status-row {
-    padding: 10px 0;
-}
-
-.rapports-page .dashboard-status-row strong {
-    font-size: 11px;
-}
-
-/* Messages */
-.rapports-page .dashboard-message,
-.rapports-page .dashboard-empty {
-    font-size: 11px;
-    line-height: 1.5;
-}
-
-/* Adaptation mobile */
 @media (max-width: 760px) {
-    .rapports-page .rapports-hero {
-        padding: 16px;
-    }
+    .rapports-page { gap: 16px; }
+    .rapports-page .dashboard-filter-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .rapports-page .dashboard-date-field { grid-column: span 1; }
+    .rapports-page .dashboard-filter-panel button { width: 100%; min-height: 44px; }
+    .rapports-page .dashboard-panel { padding: 16px; }
+    .rapports-page .dashboard-expenses-comparison,
+    .rapports-page .rapports-expenses-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
-    .rapports-page .rapports-hero h1 {
-        font-size: 22px;
-    }
-
-    .rapports-page .dashboard-section-heading h2 {
-        font-size: 18px;
-    }
-
-    .rapports-page .dashboard-filter-panel {
-        padding: 12px;
-    }
+@media (max-width: 420px) {
+    .rapports-page .dashboard-report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .rapports-page .dashboard-kpi-card { min-height: 112px; padding: 13px; }
+    .rapports-page .dashboard-kpi-card > strong { font-size: clamp(16px, 4.8vw, 19px); white-space: nowrap; letter-spacing: -.03em; }
+    .rapports-page .dashboard-filter-panel { grid-template-columns: minmax(0, 1fr); }
+    .rapports-page .dashboard-date-field { grid-column: auto; }
+    .rapports-page .dashboard-filter-panel button { justify-self: stretch; }
 }

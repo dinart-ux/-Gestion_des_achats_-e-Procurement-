@@ -4,6 +4,7 @@ import workflowApi from '../service/workflowApi';
 import ActionIconButton from '../components/ActionIconButton.jsx';
 import IconActionButton from '../components/IconActionButton.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext';
+import { useDialog } from '../components/dialogs/DialogContext.jsx';
 import './Categories.css';
 
 const EMPTY_FORM = {
@@ -21,6 +22,7 @@ function getErrorMessage(error) {
 }
 
 export default function Categories() {
+    const { confirm } = useDialog();
     const [categories, setCategories] = useState([]);
     const [form, setForm] = useState(EMPTY_FORM);
     const [editingId, setEditingId] = useState(null);
@@ -163,25 +165,14 @@ export default function Categories() {
         }
     }
 
-    function isActive(categorie) {
-        return (
-            categorie.actif === true ||
-            categorie.actif === 'true' ||
-            categorie.actif === 1 ||
-            categorie.actif === '1'
-        );
-    }
-
-    async function handleStatus(categorie, action) {
+    async function handleDelete(categorie) {
         if (savingRef.current) return;
 
-        const reactivation = action === 'reactiver';
-
-        const confirmation = reactivation
-            ? `Réactiver la catégorie « ${categorie.nom} » ?`
-            : `Désactiver la catégorie « ${categorie.nom} » ?`;
-
-        if (!window.confirm(confirmation)) return;
+        if (!await confirm(`Supprimer la catégorie « ${categorie.nom} » ?`, {
+            title: 'Supprimer la catégorie',
+            confirmLabel: 'Supprimer',
+            danger: true,
+        })) return;
 
         setError('');
         setSuccess('');
@@ -190,15 +181,9 @@ export default function Categories() {
         setSaving(true);
 
         try {
-            await workflowApi.put(
-                `/categories/${categorie.id}/${action}`
-            );
+            await workflowApi.delete(`/categories/${categorie.id}`);
 
-            setSuccess(
-                reactivation
-                    ? 'Catégorie réactivée avec succès.'
-                    : 'Catégorie désactivée avec succès.'
-            );
+            setSuccess('Catégorie supprimée avec succès.');
 
             await load();
         } catch (err) {
@@ -307,26 +292,15 @@ export default function Categories() {
                         <table className="categories-table">
                             <thead>
                                 <tr>
-                                    <th>ID</th>
                                     <th>CATÉGORIE</th>
                                     <th>DESCRIPTION</th>
-                                    <th>STATUT</th>
                                     <th>ACTIONS</th>
                                 </tr>
                             </thead>
 
                             <tbody>
-                                {categories.map((categorie) => {
-                                    const active = isActive(categorie);
-
-                                    return (
+                                {categories.map((categorie) => (
                                         <tr key={categorie.id}>
-                                            <td>
-                                                <span className="categories-id">
-                                                    #{categorie.id}
-                                                </span>
-                                            </td>
-
                                             <td>
                                                 <div className="categories-name-cell">
                                                     <div className="categories-name-icon">
@@ -343,19 +317,6 @@ export default function Categories() {
                                             </td>
 
                                             <td>
-                                                <span
-                                                    className={
-                                                        active
-                                                            ? 'categories-status active'
-                                                            : 'categories-status inactive'
-                                                    }
-                                                >
-                                                    <span className="categories-status-dot"></span>
-                                                    {active ? 'Active' : 'Inactive'}
-                                                </span>
-                                            </td>
-
-                                            <td>
                                                 <div className="categories-actions">
                                                     <ActionIconButton
                                                         icon="edit"
@@ -363,33 +324,16 @@ export default function Categories() {
                                                         onClick={() => handleEdit(categorie)}
                                                         disabled={saving}
                                                     />
-
-                                                    {active ? (
-                                                        <ActionIconButton
-                                                            icon="disable"
-                                                            label={`Désactiver la catégorie ${categorie.nom}`}
-                                                            className="categorie-disable-button"
-                                                            onClick={() =>
-                                                                handleStatus(categorie, 'desactiver')
-                                                            }
-                                                            disabled={saving}
-                                                        />
-                                                    ) : (
-                                                        <ActionIconButton
-                                                            icon="enable"
-                                                            label={`Réactiver la catégorie ${categorie.nom}`}
-                                                            className="categorie-enable-button"
-                                                            onClick={() =>
-                                                                handleStatus(categorie, 'reactiver')
-                                                            }
-                                                            disabled={saving}
-                                                        />
-                                                    )}
+                                                    <ActionIconButton
+                                                        icon="delete"
+                                                        label={`Supprimer la catégorie ${categorie.nom}`}
+                                                        onClick={() => handleDelete(categorie)}
+                                                        disabled={saving}
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>
-                                    );
-                                })}
+                                    ))}
                             </tbody>
                         </table>
                     </div>

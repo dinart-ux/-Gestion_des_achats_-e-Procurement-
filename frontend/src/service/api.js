@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
+  // Les API passent par l'origine du frontend (Vite en local, tunnel en preview).
   baseURL: import.meta.env.VITE_API_URL || '/api',
   headers: { 'Content-Type': 'application/json' },
 });

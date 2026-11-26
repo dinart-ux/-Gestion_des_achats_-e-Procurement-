@@ -24,6 +24,26 @@ Thumbs.db
 # VS Code
 .vscode/
 
+# Secrets
+.env
+.env.*
+!.env.example
+docs/COMPTES_TEST.md
+
+# Caches, logs, archives
+.m2/
+logs/
+*.log
+*.zip
+
+# Fichiers locaux
+.agents/
+rapport-stage/
+contenu/
+frontend/artifacts/
+frontend/src/Nouveau dossier*/
+PLAN_CORRECTION_AUDIT.md
+
 # Git
 *.swp
 *.swo

@@ -1,0 +1,319 @@
+/* Phase 3 — couches de présentation ciblées sur les vues métier actives. */
+
+/* Tableaux : une même densité, des en-têtes calmes et un défilement explicite. */
+.menu-container .page-content .table-wrap,
+.menu-container .page-content .categories-table-wrapper,
+.menu-container .page-content .utilisateurs-container .table-responsive,
+.menu-container .page-content .commande-table-container,
+.menu-container .page-content .dashboard-table-wrapper,
+.menu-container .page-content .parametres-table-wrap,
+.menu-container .page-content .offers-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border, #e5e9f2);
+  border-radius: var(--radius-card, 12px);
+  background: var(--color-white, #fff);
+  scrollbar-width: thin;
+  scrollbar-color: #c7c3e8 transparent;
+}
+
+.menu-container .page-content .table-wrap table,
+.menu-container .page-content .categories-table,
+.menu-container .page-content .utilisateurs-container .table-responsive table,
+.menu-container .page-content .commande-table,
+.menu-container .page-content .dashboard-table,
+.menu-container .page-content .parametres-table,
+.menu-container .page-content .offers-table-wrap table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.menu-container .page-content .table-wrap thead th,
+.menu-container .page-content .categories-table th,
+.menu-container .page-content .utilisateurs-container .table-responsive th,
+.menu-container .page-content .commande-table th,
+.menu-container .page-content .dashboard-table th,
+.menu-container .page-content .parametres-table th,
+.menu-container .page-content .offers-table-wrap th {
+  background: #f7f8fc;
+  color: var(--color-text-secondary, #667085);
+  border-bottom: 1px solid var(--color-border, #e5e9f2);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.025em;
+}
+
+.menu-container .page-content .table-wrap tbody td,
+.menu-container .page-content .categories-table td,
+.menu-container .page-content .utilisateurs-container .table-responsive td,
+.menu-container .page-content .commande-table td,
+.menu-container .page-content .dashboard-table td,
+.menu-container .page-content .parametres-table td,
+.menu-container .page-content .offers-table-wrap td {
+  border-bottom-color: #edf0f5;
+}
+
+.menu-container .page-content .table-wrap tbody tr:hover,
+.menu-container .page-content .categories-table tbody tr:hover,
+.menu-container .page-content .utilisateurs-container .table-responsive tbody tr:hover,
+.menu-container .page-content .commande-table tbody tr:hover,
+.menu-container .page-content .dashboard-table tbody tr:hover,
+.menu-container .page-content .parametres-table tbody tr:hover,
+.menu-container .page-content .offers-table-wrap tbody tr:hover {
+  background: #f8f7fc;
+}
+
+.menu-container .page-content .supplier-table,
+.menu-container .page-content .categories-table,
+.menu-container .page-content .commande-table,
+.menu-container .page-content .dashboard-table,
+.menu-container .page-content .parametres-table,
+.menu-container .page-content .offers-table-wrap table,
+.menu-container .page-content .utilisateurs-container .table-responsive table {
+  min-width: 680px;
+}
+
+.menu-container .page-content .categories-empty,
+.menu-container .page-content .commande-empty,
+.menu-container .page-content .offers-empty,
+.menu-container .page-content .parametres-empty,
+.menu-container .page-content .supplier-empty-state,
+.menu-container .page-content .dashboard-empty,
+.menu-container .page-content .users-empty-state,
+.menu-container .page-content .request-detail-empty,
+.menu-container .page-content .validation-empty-cell {
+  border-radius: var(--radius-card, 12px);
+}
+
+.menu-container .page-content .categories-empty,
+.menu-container .page-content .commande-empty,
+.menu-container .page-content .offers-empty,
+.menu-container .page-content .parametres-empty,
+.menu-container .page-content .supplier-empty-state,
+.menu-container .page-content .dashboard-empty {
+  color: var(--color-text-secondary, #667085);
+}
+
+@media (max-width: 420px) {
+  .menu-container .page-content .supplier-table,
+  .menu-container .page-content .categories-table,
+  .menu-container .page-content .commande-table,
+  .menu-container .page-content .dashboard-table,
+  .menu-container .page-content .parametres-table,
+  .menu-container .page-content .offers-table-wrap table,
+  .menu-container .page-content .utilisateurs-container .table-responsive table {
+    min-width: 640px;
+  }
+}
+
+/* Modales : cadre, profondeur et comportement en hauteur cohérents. */
+.menu-container .page-content .request-modal-backdrop,
+.menu-container .page-content .request-form-modal-backdrop,
+.menu-container .page-content .supplier-modal-backdrop,
+.menu-container .page-content .commande-modal-overlay,
+.menu-container .page-content .categories-modal-overlay,
+.menu-container .page-content .validation-modal-backdrop,
+.menu-container .page-content .offers-modal-overlay,
+.menu-container .page-content .parametres-modal-overlay,
+.menu-container .logout-modal-overlay {
+  background: rgba(8, 13, 43, 0.52);
+  padding: 20px;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.menu-container .page-content .request-modal,
+.menu-container .page-content .request-form-modal,
+.menu-container .page-content .supplier-modal,
+.menu-container .page-content .commande-modal,
+.menu-container .page-content .categories-modal,
+.menu-container .page-content .validation-modal,
+.menu-container .page-content .offers-modal,
+.menu-container .page-content .parametres-modal,
+.menu-container .logout-modal {
+  border: 1px solid var(--color-border, #e5e9f2);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--shadow-modal, 0 24px 48px -12px rgba(8, 13, 43, 0.22), 0 8px 16px -4px rgba(8, 13, 43, 0.12));
+  max-height: min(90vh, 880px);
+  overscroll-behavior: contain;
+}
+
+.menu-container .page-content .request-modal,
+.menu-container .page-content .supplier-modal,
+.menu-container .page-content .commande-modal,
+.menu-container .page-content .categories-modal,
+.menu-container .page-content .offers-modal,
+.menu-container .page-content .parametres-modal {
+  background: var(--color-white, #fff);
+}
+
+@media (max-width: 600px) {
+  .menu-container .page-content .request-modal-backdrop,
+  .menu-container .page-content .request-form-modal-backdrop,
+  .menu-container .page-content .supplier-modal-backdrop,
+  .menu-container .page-content .commande-modal-overlay,
+  .menu-container .page-content .categories-modal-overlay,
+  .menu-container .page-content .validation-modal-backdrop,
+  .menu-container .page-content .offers-modal-overlay,
+  .menu-container .page-content .parametres-modal-overlay,
+  .menu-container .logout-modal-overlay {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  .menu-container .page-content .request-modal,
+  .menu-container .page-content .request-form-modal,
+  .menu-container .page-content .supplier-modal,
+  .menu-container .page-content .commande-modal,
+  .menu-container .page-content .categories-modal,
+  .menu-container .page-content .validation-modal,
+  .menu-container .page-content .offers-modal,
+  .menu-container .page-content .parametres-modal,
+  .menu-container .logout-modal {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    margin-block: auto;
+    border-radius: 14px;
+  }
+}
+
+/* Badges : mêmes proportions, teintes conservées selon leur signification. */
+.menu-container .page-content .badge-status,
+.menu-container .page-content .status-pill,
+.menu-container .page-content .categories-status,
+.menu-container .page-content .commande-status,
+.menu-container .page-content .dashboard-status,
+.menu-container .page-content .offers-status,
+.menu-container .page-content .offers-table-status,
+.menu-container .page-content .parametres-status,
+.menu-container .page-content .users-role-badge,
+.menu-container .page-content .users-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.menu-container .page-content .status-pill {
+  color: #5b4fc4;
+  background: #f2efff;
+  border-color: #ded8fb;
+}
+
+.menu-container .page-content .categories-status.active,
+.menu-container .page-content .commande-status-success,
+.menu-container .page-content .dashboard-status.status-ok,
+.menu-container .page-content .parametres-status.success,
+.menu-container .page-content .users-status-active {
+  color: #126b4d;
+  background: #edf8f3;
+  border-color: #c7e9d9;
+}
+
+.menu-container .page-content .categories-status.inactive,
+.menu-container .page-content .commande-status-warning,
+.menu-container .page-content .dashboard-status.status-warning,
+.menu-container .page-content .parametres-status.warning {
+  color: #8a5a13;
+  background: #fff7e8;
+  border-color: #f1dfb8;
+}
+
+.menu-container .page-content .commande-status-danger,
+.menu-container .page-content .dashboard-status.status-danger {
+  color: #a33442;
+  background: #fff0f1;
+  border-color: #f1cfd2;
+}
+
+.menu-container .page-content .commande-status-info,
+.menu-container .page-content .users-role-manager {
+  color: #116b83;
+  background: var(--color-cyan-soft, #ebf9fd);
+  border-color: #bee9f8;
+}
+
+.menu-container .page-content .users-role-admin {
+  color: #594cbb;
+  background: var(--color-violet-soft, #f0efff);
+  border-color: #d6d3fd;
+}
+
+.menu-container .page-content .users-status-inactive,
+.menu-container .page-content .dashboard-status.status-undefined {
+  color: #626d80;
+  background: #f1f4f8;
+  border-color: #dce2eb;
+}
+
+/* Toasts : chrome plus discret, lisible et adapté aux zones sûres mobiles. */
+.toast-container {
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: min(384px, calc(100vw - 32px));
+  gap: 8px;
+}
+
+.toast {
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card, 12px);
+  box-shadow: 0 12px 30px rgba(8, 13, 43, 0.14), 0 2px 6px rgba(8, 13, 43, 0.05);
+  backdrop-filter: none;
+  animation: toastEnter 180ms ease-out both;
+}
+
+.toast-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.toast-content strong {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.toast-content p {
+  color: var(--color-text, #172033);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.toast-close {
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.toast-close:focus-visible {
+  outline: 2px solid var(--color-cyan, #35c6f4);
+  outline-offset: 2px;
+}
+
+@keyframes toastEnter {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .toast-container {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    left: max(12px, env(safe-area-inset-left));
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

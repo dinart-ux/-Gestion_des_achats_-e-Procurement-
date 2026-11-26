@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './CustomSelect.css';
 
 export default function CustomSelect({
@@ -12,10 +12,13 @@ export default function CustomSelect({
     disabled = false,
     required = false,
     className = '',
+    ariaLabel,
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
     const containerRef = useRef(null);
+    const dropdownRef = useRef(null);
+    const [placement, setPlacement] = useState({ up: false, maxHeight: null });
 
     const normalizedOptions = options.map((option) => ({
         value: String(option.value ?? ''),
@@ -49,6 +52,46 @@ export default function CustomSelect({
             setActiveIndex(-1);
         }
     }, [isOpen]);
+
+    // Ouvre la liste vers le haut si elle dépasse le bas de l'écran visible,
+    // et limite sa hauteur à l'espace réellement disponible.
+    useLayoutEffect(() => {
+        if (!isOpen) return undefined;
+
+        const MARGIN = 12;
+        const GAP = 6;
+        const MAX = 260;
+
+        const updatePlacement = () => {
+            const container = containerRef.current;
+            const dropdown = dropdownRef.current;
+            if (!container || !dropdown) return;
+
+            const rect = container.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom - GAP - MARGIN;
+            const spaceAbove = rect.top - GAP - MARGIN;
+            const contentHeight = Math.min(dropdown.scrollHeight + 2, MAX);
+
+            const up = contentHeight > spaceBelow && spaceAbove > spaceBelow;
+            const available = up ? spaceAbove : spaceBelow;
+
+            setPlacement((current) => {
+                const maxHeight = Math.max(110, Math.min(MAX, available));
+                return current.up === up && current.maxHeight === maxHeight
+                    ? current
+                    : { up, maxHeight };
+            });
+        };
+
+        updatePlacement();
+        window.addEventListener('resize', updatePlacement);
+        window.addEventListener('scroll', updatePlacement, true);
+
+        return () => {
+            window.removeEventListener('resize', updatePlacement);
+            window.removeEventListener('scroll', updatePlacement, true);
+        };
+    }, [isOpen, options.length]);
 
     const selectOption = (option) => {
         if (disabled) return;
@@ -130,8 +173,13 @@ export default function CustomSelect({
                 aria-expanded={isOpen}
                 aria-controls={`${id}-listbox`}
                 aria-required={required}
+                aria-label={ariaLabel}
             >
-                <span className={!selectedOption ? 'is-placeholder' : ''}>
+                <span
+                    className={`custom-select__value ${
+                        !selectedOption ? 'is-placeholder' : ''
+                    }`}
+                >
                     {selectedOption?.label || placeholder}
                 </span>
 
@@ -169,8 +217,16 @@ export default function CustomSelect({
 
             {isOpen && (
                 <div
+                    ref={dropdownRef}
                     id={`${id}-listbox`}
-                    className="custom-select__dropdown"
+                    className={`custom-select__dropdown ${
+                        placement.up ? 'is-up' : ''
+                    }`}
+                    style={
+                        placement.maxHeight
+                            ? { maxHeight: placement.maxHeight }
+                            : undefined
+                    }
                     role="listbox"
                     aria-labelledby={id}
                 >

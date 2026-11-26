@@ -129,6 +129,55 @@ class AchatWorkflowSoumissionTest {
     }
 
     @Test
+    void demandeurNePeutPasPrendreLaDecisionSurSaDemande() {
+        when(jdbc.queryForList(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(List.of(10));
+        when(jdbc.queryForMap(anyString(), any(Object[].class))).thenReturn(Map.of(
+                "statut", "SOUMISE", "reference", "DA-10", "matricule", "M-10", "demandeur_id", 10));
+
+        var decision = new com.example.backend.DTO.AchatRequests.Decision("VALIDEE", null);
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.decider(4, "manager@example.test", "ADMIN", decision));
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    void creationCommandeEtListeCommandesOntLesRolesAttendus() throws Exception {
+        var controller = com.example.backend.Controlleur.AchatWorkflowController.class;
+        var creation = controller.getMethod("creerCommandeDepuisOffre", long.class, long.class, java.security.Principal.class)
+                .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        var lecture = controller.getMethod("commandes", java.security.Principal.class)
+                .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        assertEquals("hasRole('SERVICE_ACHATS')", creation.value());
+        assertEquals("hasAnyRole('SERVICE_ACHATS', 'ADMIN')", lecture.value());
+    }
+
+    @Test
+    void fournisseursEtCategoriesOntLesRestrictionsAttendues() throws Exception {
+        var fournisseurs = com.example.backend.Controlleur.FournisseurController.class;
+        var lectureFournisseurs = fournisseurs.getMethod("getAll")
+                .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        var categories = com.example.backend.Controlleur.CategorieController.class;
+        var lectureCategories = categories.getMethod("getAll")
+                .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        assertEquals("hasAnyRole('SERVICE_ACHATS', 'ADMIN')", lectureFournisseurs.value());
+        assertEquals("isAuthenticated()", lectureCategories.value());
+    }
+
+    @Test
+    void listesDemandesEtCommandesAppliquentLePerimetreDuManagerEnService() {
+        when(jdbc.queryForList(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(List.of(10));
+        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
+
+        service.demandes("manager@example.test", "MANAGER");
+        service.commandes("manager@example.test", "MANAGER");
+
+        var sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc, Mockito.times(2)).queryForList(sql.capture(), any(Object[].class));
+        assertTrue(sql.getAllValues().get(0).contains("cc.service_id"));
+        assertTrue(sql.getAllValues().get(1).contains("cc.service_id"));
+    }
+
+    @Test
     void seulesLesValidationsDeLaTentativeActiveSontEnAttenteEtLesAnciennesRestentConsultables() {
         List<String> requetes = new ArrayList<>();
         when(jdbc.queryForList(anyString(), eq(Integer.class), any(Object[].class)))
@@ -160,6 +209,16 @@ class AchatWorkflowSoumissionTest {
                 () -> service.soumettre(5, "demandeur@example.test"));
 
         assertTrue(exception.getMessage().contains("aucun niveau MANAGER"));
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    void circuitSansNiveauServiceAchatsEstRefuseAvantTouteEcriture() {
+        preparerSoumissionValide();
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.contains("r.code='SERVICE_ACHATS'"),
+                eq(Boolean.class), any(Object[].class))).thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class, () -> service.soumettre(5, "demandeur@example.test"));
         verify(jdbc, never()).update(anyString(), any(Object[].class));
     }
 

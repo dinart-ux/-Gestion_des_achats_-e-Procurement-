@@ -1,0 +1,87 @@
+.app-dialog-backdrop {
+  position: fixed;
+  z-index: 1500;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 13, 43, 0.58);
+  backdrop-filter: blur(3px);
+}
+
+.app-dialog {
+  position: relative;
+  width: min(100%, 440px);
+  padding: 28px;
+  border: 1px solid rgba(229, 233, 242, 0.9);
+  border-radius: 18px;
+  background: var(--color-surface, #fff);
+  box-shadow: var(--shadow-modal, 0 24px 48px rgba(8, 13, 43, 0.24));
+  color: var(--color-text, #172033);
+  outline: none;
+  animation: app-dialog-enter 150ms ease-out;
+}
+
+.app-dialog-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  margin-bottom: 18px;
+  border-radius: 13px;
+  background: var(--color-violet-soft, #f0efff);
+  color: var(--color-violet, #6c63ff);
+}
+
+.app-dialog-icon-info { background: var(--color-cyan-soft, #ebf9fd); color: var(--color-navy, #101a4c); }
+.app-dialog-icon-confirm { background: var(--color-violet-soft, #f0efff); color: var(--color-violet, #6c63ff); }
+.app-dialog-icon-prompt { background: var(--color-warning-soft, #fffbeb); color: #9a6700; }
+
+.app-dialog-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary, #7a8499);
+  cursor: pointer;
+}
+
+.app-dialog-close:hover { background: var(--color-bg, #f5f7fc); color: var(--color-navy, #101a4c); }
+.app-dialog h2 { margin: 0; color: var(--color-navy, #101a4c); font-size: 19px; font-weight: 650; line-height: 1.35; }
+.app-dialog p { margin: 10px 0 22px; color: var(--color-text-secondary, #7a8499); font-size: 14px; line-height: 1.65; white-space: pre-line; }
+
+.app-dialog-field { display: grid; gap: 8px; margin: -4px 0 22px; color: var(--color-navy, #101a4c); font-size: 13px; font-weight: 600; }
+.app-dialog-field input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border, #e5e9f2); border-radius: 9px; background: #fff; color: var(--color-text, #172033); font: inherit; font-size: 14px; outline: none; }
+.app-dialog-field input:focus { border-color: var(--color-violet, #6c63ff); box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.16); }
+.app-dialog-field input::placeholder { color: var(--color-text-muted, #9ba5b7); font-weight: 400; }
+
+.app-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.app-dialog-button { min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease; }
+.app-dialog-button:active:not(:disabled) { transform: translateY(1px); }
+.app-dialog-button:focus-visible, .app-dialog-close:focus-visible { outline: 3px solid rgba(53, 198, 244, 0.45); outline-offset: 2px; }
+.app-dialog-button:disabled { cursor: not-allowed; opacity: 0.48; }
+.app-dialog-button-secondary { border-color: var(--color-border, #e5e9f2); background: #fff; color: var(--color-navy, #101a4c); }
+.app-dialog-button-secondary:hover { background: var(--color-bg, #f5f7fc); }
+.app-dialog-button-primary { background: var(--color-violet, #6c63ff); color: #fff; }
+.app-dialog-button-primary:hover:not(:disabled) { background: var(--color-violet-hover, #5a52e0); }
+.app-dialog-button-danger { background: var(--color-danger, #ef4444); color: #fff; }
+.app-dialog-button-danger:hover:not(:disabled) { background: #dc2626; }
+
+
+@keyframes app-dialog-enter { from { opacity: 0; transform: translateY(5px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+@media (max-width: 520px) {
+  .app-dialog-backdrop { align-items: end; padding: 12px; }
+  .app-dialog { width: 100%; padding: 24px 20px 20px; border-radius: 18px; }
+  .app-dialog-close { top: 16px; right: 14px; }
+  .app-dialog-actions { flex-direction: column-reverse; }
+  .app-dialog-button { width: 100%; min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .app-dialog { animation: none; } .app-dialog-button { transition: none; } }

@@ -1,9 +1,78 @@
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import workflowApi from '../service/workflowApi';
 import IconActionButton from '../components/IconActionButton.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext';
 import './Offres.css';
+
+const MODAL_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function useModalAccessibility(open, dialogRef, onClose, canClose = true) {
+  const closeRef = useRef(onClose);
+  const canCloseRef = useRef(canClose);
+  closeRef.current = onClose;
+  canCloseRef.current = canClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    const returnFocusTo = document.activeElement;
+    const getFocusable = () => Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE))
+      .filter((element) => element.getClientRects().length > 0);
+    const focusables = getFocusable();
+    const initialFocus = focusables.find((element) => element.hasAttribute('autofocus'))
+      || focusables.find((element) => /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName))
+      || focusables[0];
+
+    if (initialFocus) initialFocus.focus({ preventScroll: true });
+    else {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (canCloseRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (returnFocusTo?.isConnected && typeof returnFocusTo.focus === 'function') {
+        returnFocusTo.focus({ preventScroll: true });
+      }
+    };
+  }, [open, dialogRef]);
+}
 
 const emptyForm = {
   fournisseurId: '',
@@ -39,6 +108,7 @@ export default function Offres() {
   const [saving, setSaving] = useState(false);
   const [loadingOffers, setLoadingOffers] = useState(false);
   const [workingOfferId, setWorkingOfferId] = useState(null);
+  const modalRef = useRef(null);
 
   // Fermer la modale et réinitialiser son contenu.
   const closeSelected = useCallback(() => {
@@ -49,6 +119,13 @@ export default function Offres() {
     setForm(emptyForm);
     setError('');
   }, [saving, workingOfferId, setError]);
+
+  useModalAccessibility(
+    Boolean(selected),
+    modalRef,
+    closeSelected,
+    !saving && workingOfferId === null
+  );
 
   // Charger les demandes, les fournisseurs et les offres.
   const load = useCallback(async () => {
@@ -131,22 +208,6 @@ export default function Offres() {
   }, [load]);
 
   // Fermer la modale avec la touche Échap.
-  useEffect(() => {
-    if (!selected) return;
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        closeSelected();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [selected, closeSelected]);
-
   // Empêcher le défilement de la page derrière la modale.
   useEffect(() => {
     if (!selected) return;
@@ -518,15 +579,17 @@ export default function Offres() {
           <label className="offers-filter-select">
             <span>Afficher</span>
 
-            <select
+            <CustomSelect
+              id="offres-filtre"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="TOUTES">Toutes les demandes</option>
-              <option value="AVEC_OFFRES">Avec offres</option>
-              <option value="SANS_OFFRES">Sans offres</option>
-              <option value="RETENUE">Avec offre retenue</option>
-            </select>
+              options={[
+                { value: 'TOUTES', label: 'Toutes les demandes' },
+                { value: 'AVEC_OFFRES', label: 'Avec offres' },
+                { value: 'SANS_OFFRES', label: 'Sans offres' },
+                { value: 'RETENUE', label: 'Avec offre retenue' },
+              ]}
+            />
           </label>
 
         </div>
@@ -667,6 +730,7 @@ export default function Offres() {
         >
           <section
             className="content-card offers-detail-card offers-modal"
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="offers-modal-title"
@@ -741,7 +805,8 @@ export default function Offres() {
                       <label>
                         Fournisseur
 
-                        <select
+                        <CustomSelect
+                          id="offre-fournisseur"
                           required
                           value={form.fournisseurId}
                           onChange={(e) =>
@@ -750,20 +815,12 @@ export default function Offres() {
                               fournisseurId: e.target.value,
                             })
                           }
-                        >
-                          <option value="">
-                            Sélectionner un fournisseur…
-                          </option>
-
-                          {fournisseurs.map((supplier) => (
-                            <option
-                              key={supplier.id}
-                              value={supplier.id}
-                            >
-                              {supplier.raison_sociale}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder="Sélectionner un fournisseur…"
+                          options={fournisseurs.map((supplier) => ({
+                            value: supplier.id,
+                            label: supplier.raison_sociale,
+                          }))}
+                        />
                       </label>
 
                       <label>

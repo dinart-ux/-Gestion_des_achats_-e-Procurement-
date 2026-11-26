@@ -8,15 +8,12 @@ import { getRoleCode } from '../service/roleUtils';
 import ActionIconButton from '../components/ActionIconButton.jsx';
 import IconActionButton from '../components/IconActionButton.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext';
+import { useDialog } from '../components/dialogs/DialogContext.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import './Utilisateurs.css';
-
-// ======================================================
-// CONSTANTES
-// ======================================================
 
 const formulaireVide = {
   matricule: '',
@@ -53,11 +50,21 @@ function messageErreur(error) {
   );
 }
 
+function messageErreurEligibilite(error) {
+  const status = error.response?.status;
+  if (status === 401 || status === 403) {
+    return `Accès refusé (HTTP ${status}) : vérifiez votre session et le rôle ADMIN.`;
+  }
+  if (status) return `Vérification indisponible (HTTP ${status}).`;
+  return messageErreur(error);
+}
+
 // ======================================================
 // COMPOSANT PRINCIPAL
 // ======================================================
 
 export default function Utilisateurs() {
+  const { confirm, prompt } = useDialog();
   // ----------------------------------------------------
   // ÉTATS
   // ----------------------------------------------------
@@ -79,6 +86,7 @@ export default function Utilisateurs() {
   const [erreurManagers, setErreurManagers] = useState('');
 
   const [envoi, setEnvoi] = useState(false);
+  const [eligibiliteSuppression, setEligibiliteSuppression] = useState({});
 
   // Recherche et filtres
   const [recherche, setRecherche] = useState('');
@@ -367,8 +375,9 @@ export default function Utilisateurs() {
   async function desactiver(user) {
     const matricule = user.matricule || user.id;
 
-    const confirmation = window.confirm(
-      `Désactiver le compte de ${user.prenom} ${user.nom} (${matricule}) ? Les demandes et validations associées seront conservées.`
+    const confirmation = await confirm(
+      `Désactiver le compte de ${user.prenom} ${user.nom} (${matricule}) ? Les demandes et validations associées seront conservées.`,
+      { title: 'Désactiver le compte', confirmLabel: 'Désactiver' }
     );
 
     if (!confirmation) return;
@@ -386,6 +395,68 @@ export default function Utilisateurs() {
         'Utilisateur désactivé. Ses données métier ont été conservées.'
       );
 
+      await chargerDonnees();
+    } catch (error) {
+      setError(messageErreur(error));
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  async function reactiver(user) {
+    const matricule = user.matricule || user.id;
+
+    const confirmation = await confirm(
+      `Réactiver le compte de ${user.prenom} ${user.nom} (${matricule}) ? L'utilisateur pourra à nouveau accéder à l'application.`,
+      { title: 'Réactiver le compte', confirmLabel: 'Réactiver', danger: false }
+    );
+
+    if (!confirmation) return;
+
+    setEnvoi(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      await api.patch(
+        `/utilisateurs/${encodeURIComponent(matricule)}/reactiver`
+      );
+
+      setSuccess('Utilisateur réactivé avec succès.');
+      await chargerDonnees();
+    } catch (error) {
+      setError(messageErreur(error));
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  async function supprimerDefinitivement(user) {
+    const matricule = user.matricule || user.id;
+    const saisie = await prompt(
+      `Cette suppression est définitive. Les comptes liés à des demandes, validations, commandes, réceptions, notifications ou historiques ne peuvent pas être supprimés. Pour continuer, saisissez exactement le matricule ${matricule}.`,
+      { title: 'Suppression définitive', label: `Saisissez le matricule ${matricule}`, placeholder: matricule, confirmLabel: 'Continuer' }
+    );
+
+    if (saisie === null) return;
+    if (saisie !== matricule) {
+      setError('Matricule incorrect : suppression définitive annulée.');
+      return;
+    }
+
+    if (!await confirm(`Confirmer la suppression définitive du compte ${matricule} ?`, {
+      title: 'Dernière confirmation', confirmLabel: 'Supprimer définitivement',
+    })) return;
+
+    setEnvoi(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      await api.delete(
+        `/utilisateurs/${encodeURIComponent(matricule)}/suppression-definitive`
+      );
+      setSuccess('Utilisateur supprimé définitivement.');
       await chargerDonnees();
     } catch (error) {
       setError(messageErreur(error));
@@ -443,10 +514,43 @@ export default function Utilisateurs() {
 
   const pageCourante = Math.min(page, pagesTotal);
 
-  const utilisateursPage = utilisateursFiltres.slice(
-    (pageCourante - 1) * TAILLE_PAGE,
-    pageCourante * TAILLE_PAGE
+  const utilisateursPage = useMemo(
+    () => utilisateursFiltres.slice(
+      (pageCourante - 1) * TAILLE_PAGE,
+      pageCourante * TAILLE_PAGE
+    ),
+    [utilisateursFiltres, pageCourante]
   );
+
+  useEffect(() => {
+    let active = true;
+    setEligibiliteSuppression({});
+
+    Promise.all(utilisateursPage.map(async (user) => {
+      const matricule = user.matricule || user.id;
+      try {
+        const { data } = await api.get(
+          `/utilisateurs/${encodeURIComponent(matricule)}/suppression-definitive`
+        );
+        if (typeof data?.autorisee !== 'boolean') {
+          return [matricule, { erreur: 'Réponse d’éligibilité invalide.' }];
+        }
+        return [matricule, {
+          autorisee: data.autorisee,
+          raison: typeof data.raison === 'string' ? data.raison : '',
+        }];
+      } catch (error) {
+        // Une erreur reste distincte d'un refus métier et ne rend jamais l'action disponible.
+        return [matricule, { erreur: messageErreurEligibilite(error) }];
+      }
+    })).then((resultats) => {
+      if (active) setEligibiliteSuppression(Object.fromEntries(resultats));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [utilisateursPage]);
 
   const reinitialiserFiltres = (setter) => (event) => {
     setter(event.target.value);
@@ -912,6 +1016,84 @@ export default function Utilisateurs() {
             </p>
           ) : (
             <>
+              <div className="users-mobile-list" role="list" aria-label="Utilisateurs">
+                {utilisateursPage.map((user) => {
+                  const role = getRoleCode(user.roleCode || user.role) || user.roleLibelle || 'Non défini';
+                  const service = services.find((item) => String(item.id) === String(user.service));
+                  const eligibilite = eligibiliteSuppression[user.matricule || user.id];
+                  return (
+                    <article className="users-mobile-card" role="listitem" key={`mobile-${user.matricule || user.id}`}>
+                      <div className="users-mobile-card-heading">
+                        <div className="users-identity">
+                          <span className="users-avatar" aria-hidden="true">{initials(user)}</span>
+                          <span className="users-identity-copy">
+                            <strong>{user.prenom} {user.nom}</strong>
+                            <span>{user.email}</span>
+                          </span>
+                        </div>
+                        <span className={`users-status-badge ${user.actif ? 'users-status-active' : 'users-status-inactive'}`}>
+                          <span aria-hidden="true" />{user.actif ? 'Actif' : 'Inactif'}
+                        </span>
+                      </div>
+                      <dl className="users-mobile-details">
+                        <div><dt>Matricule</dt><dd>{user.matricule || user.id}</dd></div>
+                        <div><dt>Service</dt><dd>{user.serviceNom || service?.nom || user.service || 'Aucun'}</dd></div>
+                        <div><dt>Rôle</dt><dd><span className={`users-role-badge users-role-${String(role).toLowerCase()}`}>{role}</span></dd></div>
+                      </dl>
+                      <div className="users-row-actions">
+                        <ActionIconButton
+                          icon="edit"
+                          label={`Modifier l'utilisateur ${user.prenom} ${user.nom}`}
+                          className="users-edit-button"
+                          onClick={() => commencerModification(user)}
+                          disabled={envoi}
+                        />
+                        {user.actif ? (
+                          <ActionIconButton
+                            icon="disable"
+                            label={`Désactiver l'utilisateur ${user.prenom} ${user.nom}`}
+                            className="users-disable-button"
+                            onClick={() => desactiver(user)}
+                            disabled={envoi}
+                          />
+                        ) : (
+                          <ActionIconButton
+                            icon="enable"
+                            label={`Réactiver l'utilisateur ${user.prenom} ${user.nom}`}
+                            className="users-enable-button"
+                            onClick={() => reactiver(user)}
+                            disabled={envoi}
+                          />
+                        )}
+                        {eligibilite?.autorisee === true ? (
+                          <ActionIconButton
+                            icon="delete"
+                            label={`Supprimer définitivement l'utilisateur ${user.prenom} ${user.nom}`}
+                            className="users-permanent-delete-button"
+                            onClick={() => supprimerDefinitivement(user)}
+                            disabled={envoi}
+                          />
+                        ) : eligibilite?.erreur ? (
+                          <span
+                            className="users-deletion-feedback users-deletion-feedback-error"
+                            role="status"
+                            title={eligibilite.erreur}
+                          >
+                            Vérification impossible
+                          </span>
+                        ) : eligibilite && !eligibilite.autorisee ? (
+                          <span
+                            className="users-deletion-feedback"
+                            title={eligibilite.raison || 'La suppression définitive n’est pas autorisée.'}
+                          >
+                            Non éligible
+                          </span>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
               <div className="table-responsive">
                 <table>
                   <thead>
@@ -936,6 +1118,7 @@ export default function Utilisateurs() {
                         (item) =>
                           String(item.id) === String(user.service)
                       );
+                      const eligibilite = eligibiliteSuppression[user.matricule || user.id];
 
                       return (
                         <tr key={user.matricule || user.id}>
@@ -1000,7 +1183,7 @@ export default function Utilisateurs() {
                               disabled={envoi}
                             />
 
-                            {user.actif && (
+                            {user.actif ? (
                               <ActionIconButton
                                 icon="disable"
                                 label={`Désactiver l'utilisateur ${user.prenom} ${user.nom}`}
@@ -1008,7 +1191,39 @@ export default function Utilisateurs() {
                                 onClick={() => desactiver(user)}
                                 disabled={envoi}
                               />
+                            ) : (
+                              <ActionIconButton
+                                icon="enable"
+                                label={`Réactiver l'utilisateur ${user.prenom} ${user.nom}`}
+                                className="users-enable-button"
+                                onClick={() => reactiver(user)}
+                                disabled={envoi}
+                              />
                             )}
+                            {eligibilite?.autorisee === true ? (
+                              <ActionIconButton
+                                icon="delete"
+                                label={`Supprimer définitivement l'utilisateur ${user.prenom} ${user.nom}`}
+                                className="users-permanent-delete-button"
+                                onClick={() => supprimerDefinitivement(user)}
+                                disabled={envoi}
+                              />
+                            ) : eligibilite?.erreur ? (
+                              <span
+                                className="users-deletion-feedback users-deletion-feedback-error"
+                                role="status"
+                                title={eligibilite.erreur}
+                              >
+                                Vérification impossible
+                              </span>
+                            ) : eligibilite && !eligibilite.autorisee ? (
+                              <span
+                                className="users-deletion-feedback"
+                                title={eligibilite.raison || 'La suppression définitive n’est pas autorisée.'}
+                              >
+                                Non éligible
+                              </span>
+                            ) : null}
                           </td>
                         </tr>
                       );

@@ -28,13 +28,13 @@ public class FournisseurController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('DEMANDEUR', 'MANAGER', 'SERVICE_ACHATS', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SERVICE_ACHATS', 'ADMIN')")
     public List<Map<String, Object>> getAll() {
         return fournisseurs.list();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('DEMANDEUR', 'MANAGER', 'SERVICE_ACHATS', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SERVICE_ACHATS', 'ADMIN')")
     public Map<String, Object> getById(@PathVariable int id) {
         return fournisseurs.get(id);
     }

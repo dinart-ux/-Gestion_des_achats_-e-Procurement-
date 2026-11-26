@@ -72,7 +72,8 @@ export default function NotificationsSocket() {
         };
 
         const client = new Client({
-            brokerURL: 'ws://localhost:8080/ws',
+            // Même origine que l'application : wss derrière HTTPS, ws en local HTTP.
+            brokerURL: `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`,
 
             connectHeaders: {
                 Authorization: `Bearer ${token}`,

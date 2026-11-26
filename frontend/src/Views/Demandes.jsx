@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import workflowApi from '../service/workflowApi.js';
 import ActionIconButton from '../components/ActionIconButton.jsx';
 import IconActionButton from '../components/IconActionButton.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext.jsx';
+import { useDialog } from '../components/dialogs/DialogContext.jsx';
+
 import './Menu.css';
 import './Demandes.css';
 
@@ -23,7 +26,76 @@ function blankLine() {
   };
 }
 
+const MODAL_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function useModalAccessibility(open, dialogRef, onClose, canClose = true) {
+  const closeRef = useRef(onClose);
+  const canCloseRef = useRef(canClose);
+  closeRef.current = onClose;
+  canCloseRef.current = canClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    const returnFocusTo = document.activeElement;
+    const getFocusable = () => Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE))
+      .filter((element) => element.getClientRects().length > 0);
+    const focusables = getFocusable();
+    const initialFocus = focusables.find((element) => element.hasAttribute('autofocus'))
+      || focusables.find((element) => /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName))
+      || focusables[0];
+
+    if (initialFocus) initialFocus.focus({ preventScroll: true });
+    else {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (canCloseRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (returnFocusTo?.isConnected && typeof returnFocusTo.focus === 'function') {
+        returnFocusTo.focus({ preventScroll: true });
+      }
+    };
+  }, [open, dialogRef]);
+}
+
 export default function Demandes() {
+  const { confirm } = useDialog();
   const [demandes, setDemandes] = useState([]);
   const [centres, setCentres] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -53,6 +125,8 @@ export default function Demandes() {
   const pendingSavesRef = useRef(0);
   const latestFormRef = useRef(form);
   const latestVersionRef = useRef(0);
+  const requestFormModalRef = useRef(null);
+  const requestDetailModalRef = useRef(null);
 
   // Recherche des demandes
   const filteredDemandes = demandes.filter((demande) => {
@@ -141,17 +215,8 @@ useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setSelected(null);
-      }
-    };
-
-    window.addEventListener('keydown', handleEscape);
-
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleEscape);
     };
   }, [selected]);
 
@@ -162,17 +227,8 @@ useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const handleEscape = (event) => {
-      if (event.key === 'Escape' && !savingRef.current) {
-        closeForm();
-      }
-    };
-
-    window.addEventListener('keydown', handleEscape);
-
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleEscape);
     };
   }, [formOpen]);
 
@@ -211,6 +267,18 @@ useEffect(() => {
     setError('');
     load();
   };
+
+  useModalAccessibility(
+    formOpen,
+    requestFormModalRef,
+    closeForm,
+    !savingRef.current
+  );
+  useModalAccessibility(
+    Boolean(selected),
+    requestDetailModalRef,
+    () => setSelected(null)
+  );
 
   // Ouvrir la modale pour une nouvelle demande
   const startNew = () => {
@@ -406,8 +474,9 @@ useEffect(() => {
     if (savingRef.current) return;
 
     if (
-      !window.confirm(
-        'Supprimer définitivement ce brouillon de demande ?'
+      !await confirm(
+        'Supprimer définitivement ce brouillon de demande ?',
+        { title: 'Supprimer le brouillon', confirmLabel: 'Supprimer' }
       )
     ) return;
 
@@ -554,6 +623,7 @@ useEffect(() => {
           >
             <form
               className="workflow-form request-form-modal"
+              ref={requestFormModalRef}
               onSubmit={saveDraft}
               role="dialog"
               aria-modal="true"
@@ -616,7 +686,8 @@ useEffect(() => {
 
                 <label>
                   Centre de coût
-                  <select
+                  <CustomSelect
+                    id="demande-centre-cout"
                     required
                     value={form.centreCoutId}
                     onChange={(e) =>
@@ -626,15 +697,12 @@ useEffect(() => {
                       })
                     }
                     disabled={saving}
-                  >
-                    <option value="">Sélectionner un centre de coût…</option>
-
-                    {centres.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} — {c.libelle}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Sélectionner un centre de coût…"
+                    options={centres.map((c) => ({
+                      value: c.id,
+                      label: `${c.code} — ${c.libelle}`,
+                    }))}
+                  />
                 </label>
 
                 <label className="request-justification">
@@ -675,17 +743,20 @@ useEffect(() => {
                       {index + 1}
                     </div>
 
-                    <select
-                      aria-label={`Type de la ligne ${index + 1}`}
+                    <CustomSelect
+                      id={`ligne-type-${index}`}
+                      className="request-line-type"
+                      ariaLabel={`Type de la ligne ${index + 1}`}
                       value={line.type}
                       onChange={(e) =>
                         updateLine(index, 'type', e.target.value)
                       }
                       disabled={saving}
-                    >
-                      <option value="ARTICLE">ARTICLE</option>
-                      <option value="SERVICE">SERVICE</option>
-                    </select>
+                      options={[
+                        { value: 'ARTICLE', label: 'ARTICLE' },
+                        { value: 'SERVICE', label: 'SERVICE' },
+                      ]}
+                    />
 
                     <input
                       aria-label={`Désignation de la ligne ${index + 1}`}
@@ -699,22 +770,23 @@ useEffect(() => {
                       disabled={saving}
                     />
 
-                    <select
-                      aria-label={`Catégorie de la ligne ${index + 1}`}
+                    <CustomSelect
+                      id={`ligne-categorie-${index}`}
+                      className="request-line-category"
+                      ariaLabel={`Catégorie de la ligne ${index + 1}`}
                       value={line.categorieId}
                       onChange={(e) =>
                         updateLine(index, 'categorieId', e.target.value)
                       }
                       disabled={saving}
-                    >
-                      <option value="">Sans catégorie</option>
-
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nom}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'Sans catégorie' },
+                        ...categories.map((c) => ({
+                          value: c.id,
+                          label: c.nom,
+                        })),
+                      ]}
+                    />
 
                     <input
                       aria-label={`Quantité de la ligne ${index + 1}`}
@@ -856,7 +928,7 @@ useEffect(() => {
         <div className="request-modal-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setSelected(null);
         }}>
-          <section className="content-card detail-card request-modal request-detail-modal"
+          <section ref={requestDetailModalRef} className="content-card detail-card request-modal request-detail-modal"
             role="dialog" aria-modal="true" aria-labelledby="request-modal-title">
             <div className="request-detail-header">
               <div className="request-detail-heading">

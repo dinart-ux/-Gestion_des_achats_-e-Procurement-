@@ -1,10 +1,79 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import workflowApi from '../service/workflowApi';
 import ActionIconButton from '../components/ActionIconButton.jsx';
 import IconActionButton from '../components/IconActionButton.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext.jsx';
 import './Menu.css';
 import './Validations.css';
+
+const MODAL_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function useModalAccessibility(open, dialogRef, onClose, canClose = true, returnFocusRef = null) {
+  const closeRef = useRef(onClose);
+  const canCloseRef = useRef(canClose);
+  closeRef.current = onClose;
+  canCloseRef.current = canClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    const returnFocusTo = returnFocusRef?.current || document.activeElement;
+    const getFocusable = () => Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE))
+      .filter((element) => element.getClientRects().length > 0);
+    const focusables = getFocusable();
+    const initialFocus = focusables.find((element) => element.hasAttribute('autofocus'))
+      || focusables.find((element) => /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName))
+      || focusables[0];
+
+    if (initialFocus) initialFocus.focus({ preventScroll: true });
+    else {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (canCloseRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (returnFocusTo?.isConnected && typeof returnFocusTo.focus === 'function') {
+        returnFocusTo.focus({ preventScroll: true });
+      }
+    };
+  }, [open, dialogRef]);
+}
 
 const EMPTY_FILTERS = { serviceId: '', montantMin: '', montantMax: '', demandeur: '' };
 const DECISION_LABELS = {
@@ -33,6 +102,8 @@ export default function Validations() {
   const {error,success,setError,setSuccess,} = useToastMessages();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const modalRef = useRef(null);
+  const validationTriggerRef = useRef(null);
 
   const load = useCallback(async (currentView, currentFilters) => {
     setBusy(true);
@@ -97,16 +168,8 @@ useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const handleEscape = (event) => {
-      if (event.key === 'Escape' && !busy) {
-        closeDetail();
-      }
-    };
-
-    window.addEventListener('keydown', handleEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleEscape);
     };
   }, [selected, busy]);
 
@@ -135,12 +198,13 @@ useEffect(() => {
     load(nextView, appliedFilters);
   };
 
-  const examiner = async (row) => {
+  const examiner = async (row, trigger) => {
     const demandeId = row.demande_id ?? row.id;
     if (demandeId == null) {
       setError("Impossible d'identifier cette demande.");
       return;
     }
+    validationTriggerRef.current = trigger;
     setBusy(true);
     setError('');
     try {
@@ -191,6 +255,8 @@ useEffect(() => {
     setError('');
   };
 
+  useModalAccessibility(Boolean(selected), modalRef, closeDetail, !busy, validationTriggerRef);
+
   return (
     <div className="page-content">
       <section className="content-card">
@@ -204,10 +270,15 @@ useEffect(() => {
 
         <form className="workflow-form filter-form" onSubmit={applyFilters}>
           <label>Service
-            <select value={filters.serviceId} onChange={(e) => setFilters({ ...filters, serviceId: e.target.value })}>
-              <option value="">Tous mes services</option>
-              {services.map((service) => <option key={service.id} value={service.id}>{service.nom}</option>)}
-            </select>
+            <CustomSelect
+              id="validations-service"
+              value={filters.serviceId}
+              onChange={(e) => setFilters({ ...filters, serviceId: e.target.value })}
+              options={[
+                { value: '', label: 'Tous mes services' },
+                ...services.map((service) => ({ value: service.id, label: service.nom })),
+              ]}
+            />
           </label>
           <label>Montant minimum
             <input type="number" min="0" step="0.01" value={filters.montantMin} onChange={(e) => setFilters({ ...filters, montantMin: e.target.value })} />
@@ -263,7 +334,7 @@ useEffect(() => {
                   <td>{row.commentaire || '—'}</td>
                   <td>{row.date_decision ? new Date(row.date_decision).toLocaleString('fr-FR') : '—'}</td>
                 </>}
-                <td><ActionIconButton icon="view" label={`${view === 'pending' ? 'Examiner' : 'Consulter'} la demande ${row.reference || ''}`} disabled={busy} onClick={() => examiner(row)} /></td>
+                <td><ActionIconButton icon="view" label={`${view === 'pending' ? 'Examiner' : 'Consulter'} la demande ${row.reference || ''}`} disabled={busy} onClick={(event) => examiner(row, event.currentTarget)} /></td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -279,6 +350,7 @@ useEffect(() => {
         >
           <section
             className="validation-modal"
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="validation-modal-title"

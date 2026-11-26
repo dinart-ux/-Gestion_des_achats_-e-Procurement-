@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,12 +25,15 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,12 +45,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		"spring.datasource.password=",
 		"spring.flyway.enabled=false",
 		"spring.jpa.hibernate.ddl-auto=create-drop",
+		"app.cors.allowed-origin=http://127.0.0.1:4173,http://localhost:4173,https://test-tunnel.trycloudflare.com",
 		"jwt.secret=test-only-secret-with-more-than-32-bytes"
 })
 @AutoConfigureMockMvc
 class BackendApplicationTests {
 	@Autowired
 	private MockMvc mvc;
+
+	@Autowired
+	@Qualifier("requestMappingHandlerMapping")
+	private RequestMappingHandlerMapping requestMappings;
 
 	@Autowired
 	private UtilisateurRepository utilisateurRepository;
@@ -65,6 +75,39 @@ class BackendApplicationTests {
 	@Test
 	void contextLoads() {
 		
+	}
+
+	@Test
+	void suppressionDefinitiveUtilisateurEstReserveeAuxAdministrateurs() throws Exception {
+		mvc.perform(delete("/api/utilisateurs/U-1/suppression-definitive"))
+				.andExpect(status().isUnauthorized());
+
+		mvc.perform(delete("/api/utilisateurs/U-1/suppression-definitive")
+					.with(user("manager@example.test").roles("MANAGER")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void preflightCorsAutoriseLesDeuxOriginesLocales() throws Exception {
+		for (String origin : List.of("http://127.0.0.1:4173", "http://localhost:4173",
+				"https://test-tunnel.trycloudflare.com")) {
+			mvc.perform(options("/api/auth/login")
+						.header("Origin", origin)
+						.header("Access-Control-Request-Method", "POST")
+						.header("Access-Control-Request-Headers", "content-type"))
+					.andExpect(status().isOk())
+					.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+							.header().string("Access-Control-Allow-Origin", origin));
+		}
+	}
+
+	@Test
+	void anciennesRoutesDemandeEtCommandeNeSontPlusExposees() {
+		var registeredPaths = requestMappings.getHandlerMethods().keySet().stream()
+				.flatMap(mapping -> mapping.getPatternValues().stream())
+					.collect(java.util.stream.Collectors.toSet());
+		assertFalse(registeredPaths.contains("/api/demandes"));
+		assertFalse(registeredPaths.contains("/api/commandes"));
 	}
 
 	@Test
@@ -309,6 +352,36 @@ class BackendApplicationTests {
 
 		verify(workflow, never()).creerService(any());
 		verify(workflow, never()).creerCategorie(any(), any());
+	}
+
+	@Test
+	void suppressionCategorieEstReserveeAuxAdministrateurs() throws Exception {
+		mvc.perform(delete("/api/v2/categories/12")
+				.with(user("manager@example.test").roles("MANAGER")))
+				.andExpect(status().isForbidden());
+		verify(workflow, never()).supprimerCategorie(any());
+	}
+
+	@Test
+	void suppressionCategorieRetourneLesStatutsAttendus() throws Exception {
+		mvc.perform(delete("/api/v2/categories/12")
+				.with(user("admin@example.test").roles("ADMIN")))
+				.andExpect(status().isNoContent());
+		verify(workflow).supprimerCategorie(12);
+
+		doThrow(new IllegalStateException("Cette catégorie est utilisée."))
+				.when(workflow).supprimerCategorie(13);
+		mvc.perform(delete("/api/v2/categories/13")
+				.with(user("admin@example.test").roles("ADMIN")))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value("Cette catégorie est utilisée."));
+
+		doThrow(new IllegalArgumentException("Catégorie introuvable."))
+				.when(workflow).supprimerCategorie(999);
+		mvc.perform(delete("/api/v2/categories/999")
+				.with(user("admin@example.test").roles("ADMIN")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Catégorie introuvable."));
 	}
 
 	@Test

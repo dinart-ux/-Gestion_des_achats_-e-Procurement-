@@ -34,7 +34,6 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final CustomUserDetailsService userDetailsService;
     private final UtilisateurPasswordUpgradeService passwordUpgradeService;
-
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
             CustomUserDetailsService userDetailsService,
             UtilisateurPasswordUpgradeService passwordUpgradeService) {
@@ -42,13 +41,10 @@ public class SecurityConfig {
         this.userDetailsService = userDetailsService;
         this.passwordUpgradeService = passwordUpgradeService;
     }
-
-    
 @Bean
 SecurityFilterChain filterChain(
         HttpSecurity http,
         DaoAuthenticationProvider authenticationProvider) throws Exception {
-
     return http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(Customizer.withDefaults())
@@ -62,17 +58,18 @@ SecurityFilterChain filterChain(
                     // Connexion WebSocket initiale
                     .requestMatchers("/ws").permitAll()
                     // Routes publiques existantes
-                    .requestMatchers("/api/auth/login", "/api/v2/auth/password/forgot", "/api/v2/auth/password/validate", "/api/v2/auth/password/reset", "/v3/api-docs/**","/swagger-ui/**","/swagger-ui.html","/actuator/health","/actuator/health/**","/error").permitAll()
+                    .requestMatchers("/api/auth/login",
+                     "/api/v2/auth/password/forgot", "/api/v2/auth/password/validate",
+                    "/api/v2/auth/password/reset", "/v3/api-docs/**","/swagger-ui/**",
+                    "/swagger-ui.html","/actuator/health","/actuator/health/**","/error").permitAll()
                     .anyRequest().authenticated()
             )
-
-            .exceptionHandling(exceptions ->exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            .exceptionHandling(exceptions ->exceptions.authenticationEntryPoint(new HttpStatusEntryPoint
+                (HttpStatus.UNAUTHORIZED)))
             .authenticationProvider(authenticationProvider)
             .addFilterBefore(jwtAuthenticationFilter,UsernamePasswordAuthenticationFilter.class)
             .build();
 }
-
-
     @Bean
     DaoAuthenticationProvider authenticationProvider(PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
@@ -82,19 +79,38 @@ SecurityFilterChain filterChain(
         return provider;
     }
 
-    @Bean
-    CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origin:http://localhost:5173}") String allowedOrigin) {
-        CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(allowedOrigin));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
-        config.setExposedHeaders(List.of("Authorization"));
-        config.setAllowCredentials(false);
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/**", config);
-        return source;
-    }
+@Bean
+CorsConfigurationSource corsConfigurationSource(
+        @Value("${app.cors.allowed-origin:http://127.0.0.1:4173,http://localhost:4173}") String allowedOrigins) {
+
+    CorsConfiguration config = new CorsConfiguration();
+
+    config.setAllowedOrigins(
+            java.util.Arrays.stream(allowedOrigins.split(","))
+                    .map(String::trim)
+                    .filter(origin -> !origin.isEmpty())
+                    .toList()
+    );
+
+    config.setAllowedMethods(
+            List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+    );
+
+    config.setAllowedHeaders(
+            List.of("Authorization", "Content-Type", "Accept")
+    );
+
+    config.setExposedHeaders(List.of("Authorization"));
+    config.setAllowCredentials(false);
+
+    UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
+
+    source.registerCorsConfiguration("/api/**", config);
+
+    return source;
+}
+
 
     @Bean
     AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {

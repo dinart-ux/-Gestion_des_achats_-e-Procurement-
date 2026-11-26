@@ -73,3 +73,47 @@ psql -h localhost -p 5435 -U postgres -d e-procurement -v ON_ERROR_STOP=1 `
 ```
 
 Ce script ne fait pas partie des migrations et ne doit pas être exécuté en production. Il ne modifie ni ne supprime les données préexistantes.
+# Accès temporaire depuis Internet avec Cloudflare Quick Tunnel
+
+Ce mode expose le frontend compilé et relaie `/api` et `/ws` vers Spring Boot. Il ne modifie pas PostgreSQL et ne lance aucune migration.
+
+## Démarrage
+
+1. **Compiler et lancer le frontend** dans un terminal PowerShell :
+
+   ```powershell
+   cd D:\0-e-procurement\frontend
+   npm run build
+   npm run preview
+   ```
+
+   La prévisualisation écoute sur `127.0.0.1:4173`. Gardez ce terminal ouvert.
+
+2. **Créer le Quick Tunnel** dans un deuxième terminal :
+
+   ```powershell
+   cloudflared tunnel --url http://127.0.0.1:4173
+   ```
+
+   `cloudflared` affiche une URL de la forme `https://....trycloudflare.com`. Gardez le processus actif et copiez cette URL.
+
+3. **Démarrer le backend** dans un troisième terminal, après avoir remplacé l’URL ci-dessous par celle affichée. Les paramètres de base de données, JWT et Gmail doivent déjà être configurés dans `backend/.env` ou dans l’environnement. Ces deux valeurs sont propres à chaque URL de tunnel :
+
+   ```powershell
+   cd D:\0-e-procurement\backend
+   $env:APP_FRONTEND_URL = 'https://....trycloudflare.com'
+   $env:APP_CORS_ALLOWED_ORIGINS = 'https://....trycloudflare.com'
+   .\mvnw.cmd spring-boot:run
+   ```
+
+   `APP_FRONTEND_URL` détermine le lien de récupération envoyé par e-mail. L’origine autorisée couvre CORS et la négociation WebSocket. L’application doit être démarrée avec les deux valeurs de l’URL courante.
+
+4. Ouvrez l’URL HTTPS affichée par `cloudflared`. Les requêtes REST et la connexion STOMP passent par le même hôte. Les appels API applicatifs restent protégés par Spring Security et le JWT ; seules les routes explicitement publiques déjà prévues (connexion, récupération de mot de passe et documentation) restent publiques.
+
+## Arrêt
+
+Arrêtez `cloudflared`, la prévisualisation Vite et Spring Boot avec `Ctrl+C` dans chacun de leurs terminaux. L’accès depuis Internet cesse quand le processus `cloudflared` est arrêté. Le prochain Quick Tunnel aura une nouvelle URL : mettez à jour les deux variables avant de redémarrer le backend.
+
+## Précautions
+
+Quick Tunnel est temporaire et son URL est accessible publiquement tant que le tunnel tourne. Partagez-la uniquement avec les utilisateurs concernés, utilisez des comptes de test et des secrets valables pour cet environnement, et arrêtez le tunnel dès que l’accès n’est plus nécessaire. N’exposez jamais `backend/.env` ni les secrets Gmail ou JWT dans le frontend.

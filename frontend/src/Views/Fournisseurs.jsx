@@ -4,6 +4,7 @@ import workflowApi from '../service/workflowApi';
 import ActionIconButton from '../components/ActionIconButton.jsx';
 import IconActionButton from '../components/IconActionButton.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext';
+import { useDialog } from '../components/dialogs/DialogContext.jsx';
 import './Menu.css';
 import './Fournisseurs.css';
 
@@ -20,7 +21,76 @@ const emptyForm = {
   categories: [],
 };
 
+const MODAL_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function useModalAccessibility(open, dialogRef, onClose, canClose = true) {
+  const closeRef = useRef(onClose);
+  const canCloseRef = useRef(canClose);
+  closeRef.current = onClose;
+  canCloseRef.current = canClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    const returnFocusTo = document.activeElement;
+    const getFocusable = () => Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE))
+      .filter((element) => element.getClientRects().length > 0);
+    const focusables = getFocusable();
+    const initialFocus = focusables.find((element) => element.hasAttribute('autofocus'))
+      || focusables.find((element) => /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName))
+      || focusables[0];
+
+    if (initialFocus) initialFocus.focus({ preventScroll: true });
+    else {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (canCloseRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (returnFocusTo?.isConnected && typeof returnFocusTo.focus === 'function') {
+        returnFocusTo.focus({ preventScroll: true });
+      }
+    };
+  }, [open, dialogRef]);
+}
+
 export default function Fournisseurs() {
+  const { confirm } = useDialog();
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -30,6 +100,7 @@ export default function Fournisseurs() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const modalRef = useRef(null);
   const [searchTerm, setSearchTerm] = useState('');
   const filteredItems = items.filter((supplier) => {
   const search = searchTerm.trim().toLowerCase();
@@ -79,19 +150,8 @@ export default function Fournisseurs() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && !savingRef.current) {
-        setForm(emptyForm);
-        setEditingId(null);
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
 
@@ -100,6 +160,8 @@ export default function Fournisseurs() {
     setEditingId(null);
     setOpen(false);
   };
+
+  useModalAccessibility(open, modalRef, closeForm, !savingRef.current);
 
   const edit = (supplier) => {
     setEditingId(supplier.id);
@@ -185,8 +247,9 @@ export default function Fournisseurs() {
 
   const deactivate = async (supplier) => {
     if (
-      !window.confirm(
-        `Désactiver le fournisseur « ${supplier.raison_sociale} » ? Ses offres et commandes seront conservées.`
+      !await confirm(
+        `Désactiver le fournisseur « ${supplier.raison_sociale} » ? Ses offres et commandes seront conservées.`,
+        { title: 'Désactiver le fournisseur', confirmLabel: 'Désactiver' }
       )
     ) return;
 
@@ -298,6 +361,7 @@ export default function Fournisseurs() {
           >
             <form
               className="workflow-form two-column-form supplier-modal"
+              ref={modalRef}
               onSubmit={save}
               role="dialog"
               aria-modal="true"

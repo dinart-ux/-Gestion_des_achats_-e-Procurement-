@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
+import { ChartNoAxesCombined, CircleDollarSign, Wallet } from 'lucide-react';
 import workflowApi from '../service/workflowApi';
 import { getRoleCode, getStoredUser } from '../service/roleUtils';
 import { useToastMessages } from '../components/notifications/ToastContext';
@@ -31,11 +32,11 @@ const getArray = (data) => {
 const isTrue = (value) =>
     value === true || value === 1 || value === 'true' || value === '1';
 
-function SummaryCard({ label, value, detail, icon, variant = '' }) {
+function SummaryCard({ label, value, detail, Icon, variant = '' }) {
     return (
         <article className={`dashboard-summary-card ${variant}`}>
             <div className="dashboard-summary-top">
-                <span className="dashboard-summary-icon" aria-hidden="true">{icon}</span>
+                <span className="dashboard-summary-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.7} /></span>
                 <span className="dashboard-summary-label">{label}</span>
             </div>
             <strong className="dashboard-summary-value">{value}</strong>
@@ -247,7 +248,7 @@ export default function Dashboard() {
                 <section className="dashboard-section">
                     <div className="dashboard-section-heading">
                         <div>
-                            <span className="dashboard-eyebrow">PILOTAGE FINANCIER</span>
+                            <span className="dashboard-eyebrow">Pilotage financier</span>
                             <h2>Suivi budgétaire</h2>
                             <p>Consommation globale et budgets à surveiller.</p>
                         </div>
@@ -268,21 +269,21 @@ export default function Dashboard() {
                                     label="Budget alloué"
                                     value={formatMoney(totalBudget)}
                                     detail={`${budgetsDefinis.length} budget(s) défini(s)`}
-                                    icon="◈"
+                                    Icon={Wallet}
                                     variant="summary-navy"
                                 />
                                 <SummaryCard
                                     label="Montant engagé"
                                     value={formatMoney(totalEngage)}
                                     detail={`${formatNumber(consommationGlobale)} % consommé`}
-                                    icon="↗"
+                                    Icon={ChartNoAxesCombined}
                                     variant="summary-violet"
                                 />
                                 <SummaryCard
                                     label="Solde disponible"
                                     value={formatMoney(totalDisponible)}
                                     detail={totalDisponible < 0 ? 'Budget dépassé' : 'Montant restant'}
-                                    icon="◉"
+                                    Icon={CircleDollarSign}
                                     variant={totalDisponible < 0 ? 'summary-danger' : 'summary-light'}
                                 />
                             </div>
@@ -333,8 +334,6 @@ export default function Dashboard() {
                                         <p className="dashboard-chart-note">Les 6 budgets les plus consommés sont affichés.</p>
                                     )}
                                 </article>
-                            </div>
-
                             <article className="dashboard-panel dashboard-alerts-panel">
                                 <div className="dashboard-panel-heading">
                                     <div>
@@ -384,6 +383,7 @@ export default function Dashboard() {
                                     <p className="dashboard-chart-note">{budgetNonDefinis.length} centre(s) de coût sans budget défini.</p>
                                 )}
                             </article>
+                            </div>
 
                             <article className="dashboard-panel dashboard-budget-details">
                                 <button

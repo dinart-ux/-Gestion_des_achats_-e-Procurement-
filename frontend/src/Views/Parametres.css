@@ -944,6 +944,33 @@
   color: #3f4b65;
 }
 
+.parametres-page .parametres-form-actions .procurement-create-button,
+.parametres-page .parametres-budget-create .procurement-create-button {
+  border-color: var(--color-primary-border, #526a8d);
+  background: var(--color-primary, #243b64);
+  color: #fff;
+  box-shadow: 0 2px 5px rgba(23, 40, 71, .16);
+}
+
+.parametres-page .parametres-form-actions .procurement-create-button:hover:not(:disabled),
+.parametres-page .parametres-budget-create .procurement-create-button:hover:not(:disabled) {
+  border-color: var(--color-primary-hover, #344f7d);
+  background: var(--color-primary-hover, #344f7d);
+  color: #fff;
+}
+
+.parametres-page .parametres-form-actions .procurement-create-button:active:not(:disabled),
+.parametres-page .parametres-budget-create .procurement-create-button:active:not(:disabled) {
+  border-color: var(--color-primary-active, #172847);
+  background: var(--color-primary-active, #172847);
+}
+
+.parametres-page .parametres-form-actions .procurement-create-button:focus-visible,
+.parametres-page .parametres-budget-create .procurement-create-button:focus-visible {
+  outline: 3px solid var(--color-primary-focus, rgba(82, 106, 141, .35));
+  outline-offset: 2px;
+}
+
 .parametres-services-toggle {
     display: flex;
     align-items: center;
@@ -1043,4 +1070,13 @@
   .parametres-toggle-button {
     width: 100%;
   }
+}
+
+/* CustomSelect aligné sur les inputs des paramètres */
+.parametres-field {
+  --cs-height: 43px;
+  --cs-padding: 0 13px;
+  --cs-font-size: 12px;
+  --cs-radius: 9px;
+  --cs-border: #e2e6ef;
 }

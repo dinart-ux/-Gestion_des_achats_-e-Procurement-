@@ -3410,11 +3410,11 @@ html body .menu-container .page-content select {
 
     padding: 10px 40px 10px 14px !important;
 
-    color: #26324b !important;
+    color: var(--color-text, #172033) !important;
     background-color: #ffffff !important;
 
-    border: 1px solid #dfe3ed !important;
-    border-radius: 9px !important;
+    border: 1px solid var(--color-border, #e5e9f2) !important;
+    border-radius: var(--radius-control, 8px) !important;
 
     font-family: inherit !important;
     font-size: 13px !important;
@@ -3422,7 +3422,7 @@ html body .menu-container .page-content select {
     line-height: 1.4 !important;
 
     outline: none !important;
-    box-shadow: none;
+    box-shadow: none !important;
 
     cursor: pointer !important;
 
@@ -3448,27 +3448,39 @@ html body .menu-container .page-content select:not([multiple]) {
 
 /* Survol */
 html body .menu-container select:hover:not(:disabled) {
-    border-color: var(--color-border-hover, #CBD5E1) !important;
-    background-color: #F8FAFD !important;
+    border-color: var(--color-violet, #6c63ff) !important;
+    background-color: #fcfbff !important;
 }
 
-/* Focus */
-html body .menu-container select:focus {
+/* Focus pointeur et liste ouverte : le menu natif garde son rendu système. */
+html body .menu-container select:focus:not(:focus-visible):not(:open),
+html body .menu-container select:open:not(:focus-visible) {
+    border-color: var(--color-violet, #6c63ff) !important;
+    box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.14) !important;
+}
+
+/* Le focus clavier vient après l’état ouvert pour conserver l’indication cyan. */
+html body .menu-container select:focus-visible {
     border-color: var(--color-cyan, #35C6F4) !important;
     box-shadow: 0 0 0 3px rgba(53, 198, 244, 0.18) !important;
 }
 
-/* Options */
+/* Les navigateurs ne rendent pas tous les options natives de la même façon. */
 html body .menu-container select option {
-    color: #26324b;
+    color: var(--color-text, #172033);
     background-color: #ffffff;
+}
+
+html body .menu-container select option:checked {
+    color: var(--color-navy, #101a4c);
+    background-color: var(--color-violet-soft, #f0efff);
 }
 
 /* Désactivé */
 html body .menu-container select:disabled {
-    color: #a0a6b3 !important;
-    background-color: #f3f4f7 !important;
-    border-color: #e7e9ef !important;
+    color: var(--color-text-muted, #9ba5b7) !important;
+    background-color: #f1f4fa !important;
+    border-color: var(--color-border, #e5e9f2) !important;
     cursor: not-allowed !important;
     opacity: 0.8;
 }

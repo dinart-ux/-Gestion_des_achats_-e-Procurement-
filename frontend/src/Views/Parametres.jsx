@@ -3,8 +3,78 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import workflowApi from '../service/workflowApi';
 import ActionIconButton from '../components/ActionIconButton.jsx';
 import IconActionButton from '../components/IconActionButton.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { useToastMessages } from '../components/notifications/ToastContext';
+import { useDialog } from '../components/dialogs/DialogContext.jsx';
 import './Parametres.css';
+
+const MODAL_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function useModalAccessibility(open, dialogRef, onClose, canClose = true) {
+  const closeRef = useRef(onClose);
+  const canCloseRef = useRef(canClose);
+  closeRef.current = onClose;
+  canCloseRef.current = canClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    const returnFocusTo = document.activeElement;
+    const getFocusable = () => Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE))
+      .filter((element) => element.getClientRects().length > 0);
+    const focusables = getFocusable();
+    const initialFocus = focusables.find((element) => element.hasAttribute('autofocus'))
+      || focusables.find((element) => /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName))
+      || focusables[0];
+
+    if (initialFocus) initialFocus.focus({ preventScroll: true });
+    else {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (canCloseRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (returnFocusTo?.isConnected && typeof returnFocusTo.focus === 'function') {
+        returnFocusTo.focus({ preventScroll: true });
+      }
+    };
+  }, [open, dialogRef]);
+}
 
 function getUser() {
   try {
@@ -50,6 +120,7 @@ function formatAmount(value) {
 }
 
 export default function Parametres() {
+  const { confirm } = useDialog();
   const user = getUser();
   const isAdmin = isAdministrator(user);
 
@@ -70,6 +141,7 @@ export default function Parametres() {
   const [centreFilter, setCentreFilter] = useState('');
   const [budgetFormOpen, setBudgetFormOpen] = useState(false);
   const [savingBudget, setSavingBudget] = useState(false);
+  const budgetModalRef = useRef(null);
 
   const [budgetForm, setBudgetForm] = useState({
     centreCoutId: '',
@@ -79,6 +151,13 @@ export default function Parametres() {
   });
 
   const { setError, setSuccess } = useToastMessages();
+
+  useModalAccessibility(
+    budgetFormOpen,
+    budgetModalRef,
+    () => setBudgetFormOpen(false),
+    !savingBudget
+  );
 
   const [creating, setCreating] = useState(false);
 
@@ -308,8 +387,9 @@ export default function Parametres() {
   const deleteService = async (service) => {
     if (savingServiceRef.current) return;
 
-    const confirmer = window.confirm(
-      `Veux-tu vraiment supprimer le service "${service.nom}" ?`
+    const confirmer = await confirm(
+      `Veux-tu vraiment supprimer le service "${service.nom}" ?`,
+      { title: 'Supprimer le service', confirmLabel: 'Supprimer' }
     );
 
     if (!confirmer) return;
@@ -609,6 +689,7 @@ export default function Parametres() {
               <IconActionButton
                 icon={editingServiceId !== null ? 'save' : 'create'}
                 type="submit"
+                className={editingServiceId === null ? 'procurement-create-button' : undefined}
                 disabled={savingService}
               >
                 {savingService
@@ -767,7 +848,8 @@ export default function Parametres() {
 
             <label className="parametres-field">
               <span>Service associé</span>
-              <select
+              <CustomSelect
+                id="parametres-service"
                 value={form.serviceId}
                 onChange={(e) =>
                   setForm((current) => ({
@@ -777,20 +859,19 @@ export default function Parametres() {
                 }
                 required
                 disabled={creating || services.length === 0}
-              >
-                <option value="">Sélectionner un service...</option>
-                {services.map((service) => (
-                  <option key={service.id} value={service.id}>
-                    {service.nom || service.libelle || service.code}
-                  </option>
-                ))}
-              </select>
+                placeholder="Sélectionner un service..."
+                options={services.map((service) => ({
+                  value: service.id,
+                  label: service.nom || service.libelle || service.code,
+                }))}
+              />
             </label>
 
             <div className="parametres-form-actions centre-submit">
               <IconActionButton
                 icon="create"
                 type="submit"
+                className="procurement-create-button"
                 disabled={creating || services.length === 0}
               >
                 {creating
@@ -877,7 +958,7 @@ export default function Parametres() {
             <IconActionButton
               icon="create"
               type="button"
-              className="action-button"
+              className="procurement-create-button"
               onClick={openNewBudget}
             >
               Créer un budget
@@ -921,20 +1002,18 @@ export default function Parametres() {
 
           <label className="parametres-field">
             <span>Centre de coût</span>
-            <select
+            <CustomSelect
+              id="parametres-centre-filtre"
               value={centreFilter}
               onChange={(e) => setCentreFilter(e.target.value)}
-            >
-              <option value="">Tous les centres</option>
-              {rows.map((row) => (
-                <option
-                  key={row.centre_cout_id}
-                  value={row.centre_cout_id}
-                >
-                  {row.code} — {row.libelle}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Tous les centres' },
+                ...rows.map((row) => ({
+                  value: row.centre_cout_id,
+                  label: `${row.code} — ${row.libelle}`,
+                })),
+              ]}
+            />
           </label>
         </div>
 
@@ -1112,6 +1191,7 @@ export default function Parametres() {
         >
           <section
             className="parametres-modal"
+            ref={budgetModalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="budget-modal-title"
@@ -1140,23 +1220,19 @@ export default function Parametres() {
             <form className="parametres-modal-form" onSubmit={saveBudget}>
               <label className="parametres-field">
                 <span>Centre de coût</span>
-                <select
+                <CustomSelect
+                  id="parametres-budget-centre"
                   required
                   value={budgetForm.centreCoutId}
                   onChange={(e) =>
                     updateBudgetSelection('centreCoutId', e.target.value)
                   }
-                >
-                  <option value="">Sélectionner un centre actif</option>
-                  {budgetCentres.map((centre) => (
-                    <option
-                      key={centre.centre_cout_id}
-                      value={centre.centre_cout_id}
-                    >
-                      {centre.code} — {centre.libelle}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Sélectionner un centre actif"
+                  options={budgetCentres.map((centre) => ({
+                    value: centre.centre_cout_id,
+                    label: `${centre.code} — ${centre.libelle}`,
+                  }))}
+                />
               </label>
 
               <label className="parametres-field">

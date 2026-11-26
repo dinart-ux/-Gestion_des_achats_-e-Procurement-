@@ -4,6 +4,15 @@ import { test } from 'node:test';
 
 const read = (name) => readFile(new URL(`../Views/${name}.jsx`, import.meta.url), 'utf8');
 
+test('suppression categorie confirme, DELETE, recharge et succes', async () => {
+  const source = await read('Categories');
+  assert.ok(source.includes("confirm(`Supprimer la cat\u00e9gorie"));
+  assert.match(source, /workflowApi\.delete\(`\/categories\/\$\{categorie\.id\}`\)/);
+  assert.ok(source.includes("setSuccess('Cat\u00e9gorie supprim\u00e9e avec succ\u00e8s.')"));
+  assert.match(source, /await load\(\)/);
+  assert.match(source, /categories\.length\} r/);
+});
+
 test('écran de connexion expose les champs attendus', async () => {
   const source = await read('Login');
   assert.match(source, /Bienvenue/);

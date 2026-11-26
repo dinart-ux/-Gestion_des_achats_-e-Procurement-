@@ -14,8 +14,78 @@ import Fournisseurs from './Fournisseurs.jsx';
 import Utilisateurs from './Utilisateurs.jsx';
 import Offres from './Offres.jsx';
 import Rapports from './Rapports.jsx';
+import './Phase3Components.css';
 
 import { getRoleCode, getStoredUser } from '../service/roleUtils';
+import { useDialog } from '../components/dialogs/DialogContext.jsx';
+
+const MODAL_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function useModalAccessibility(open, dialogRef, onClose, canClose = true, returnFocusRef = null) {
+    const closeRef = useRef(onClose);
+    const canCloseRef = useRef(canClose);
+    closeRef.current = onClose;
+    canCloseRef.current = canClose;
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const dialog = dialogRef.current;
+        if (!dialog) return undefined;
+
+        const returnFocusTo = returnFocusRef?.current || document.activeElement;
+        const getFocusable = () => Array.from(dialog.querySelectorAll(MODAL_FOCUSABLE))
+            .filter((element) => element.getClientRects().length > 0);
+        const focusables = getFocusable();
+        const initialFocus = focusables.find((element) => element.hasAttribute('autofocus'))
+            || focusables.find((element) => /^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName))
+            || focusables[0];
+
+        if (initialFocus) initialFocus.focus({ preventScroll: true });
+        else {
+            dialog.setAttribute('tabindex', '-1');
+            dialog.focus({ preventScroll: true });
+        }
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                if (canCloseRef.current) {
+                    event.preventDefault();
+                    closeRef.current();
+                }
+                return;
+            }
+            if (event.key !== 'Tab') return;
+
+            const currentFocusable = getFocusable();
+            if (!currentFocusable.length) {
+                event.preventDefault();
+                dialog.focus({ preventScroll: true });
+                return;
+            }
+
+            const first = currentFocusable[0];
+            const last = currentFocusable[currentFocusable.length - 1];
+            if (!dialog.contains(document.activeElement)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus({ preventScroll: true });
+            } else if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus({ preventScroll: true });
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus({ preventScroll: true });
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+            if (returnFocusTo?.isConnected && typeof returnFocusTo.focus === 'function') {
+                returnFocusTo.focus({ preventScroll: true });
+            }
+        };
+    }, [open, dialogRef, returnFocusRef]);
+}
 
 /* Normalisation des rôles */
 function normalizeRole(value) {
@@ -192,6 +262,7 @@ function NavigationLabel({ item }) {
 }
 
 export default function Menu({ onLogout }) {
+    const { info } = useDialog();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -206,6 +277,8 @@ export default function Menu({ onLogout }) {
 
     const [showMenu, setShowMenu] = useState(false);
     const [showLogoutModal, setShowLogoutModal] = useState(false);
+    const profileMenuToggleRef = useRef(null);
+    const logoutModalRef = useRef(null);
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [sidebarHovered, setSidebarHovered] = useState(false);
 
@@ -222,6 +295,14 @@ export default function Menu({ onLogout }) {
     const role = useMemo(() => resolveRole(user), [user]);
 
     const settingsActive = location.pathname === '/menu/parametres';
+
+    useModalAccessibility(
+        showLogoutModal,
+        logoutModalRef,
+        () => setShowLogoutModal(false),
+        true,
+        profileMenuToggleRef
+    );
 
     /* Fermer le menu du profil en cliquant à l'extérieur */
     useEffect(() => {
@@ -347,19 +428,19 @@ export default function Menu({ onLogout }) {
     }, [location.pathname, location.hash, settingsActive]);
 
     /* Importer une photo de profil */
-    const handlePhotoUpload = useCallback((event) => {
+    const handlePhotoUpload = useCallback(async (event) => {
         const file = event.target.files?.[0];
 
         if (!file) return;
 
         if (!file.type.startsWith('image/')) {
-            alert('Veuillez sélectionner une image valide.');
+            await info('Veuillez sélectionner une image valide.');
             event.target.value = '';
             return;
         }
 
         if (file.size > 2 * 1024 * 1024) {
-            alert('La photo ne doit pas dépasser 2 Mo.');
+            await info('La photo ne doit pas dépasser 2 Mo.');
             event.target.value = '';
             return;
         }
@@ -375,7 +456,7 @@ export default function Menu({ onLogout }) {
 
         reader.readAsDataURL(file);
         event.target.value = '';
-    }, []);
+    }, [info]);
 
     /* Supprimer la photo de profil */
     const handleDeletePhoto = useCallback(() => {
@@ -900,6 +981,7 @@ export default function Menu({ onLogout }) {
                                     <button
                                         type="button"
                                         className="profile-menu-toggle"
+                                        ref={profileMenuToggleRef}
                                         onClick={() => setShowMenu((previous) => !previous)}
                                         aria-expanded={showMenu}
                                         aria-haspopup="menu"
@@ -1097,6 +1179,7 @@ export default function Menu({ onLogout }) {
                             >
                                 <div
                                     className="logout-modal"
+                                    ref={logoutModalRef}
                                     role="dialog"
                                     aria-modal="true"
                                     aria-labelledby="logout-modal-title"
